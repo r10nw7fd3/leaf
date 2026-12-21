@@ -77,6 +77,6 @@ private:
 	inline bool is_valid_identifier() {
 		return
 			!isspace(ch()) /*&& !isdigit(ch()) */&&
-			ch() != ':';
+			ch() != ':' && ch() != ';';
 	}
 };

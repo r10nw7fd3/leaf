@@ -61,6 +61,7 @@ static const std::pair<const char*, DataTypeKind> g_types[] = {
 };
 
 Token Lexer::next() {
+again:
 	if(eof())
 		return Token { line_, Token::Type::END };
 
@@ -71,6 +72,14 @@ Token Lexer::next() {
 			chop();
 		}
 		while(!eof() && isspace(ch()));
+	}
+
+	if(ch() == ';') {
+		while(!eof() && ch() != '\n')
+			chop();
+		++line_;
+		chop();
+		goto again; // Next line may also be a comment so try lexing again
 	}
 
 	if(ch() == ':') {
