@@ -1,0 +1,18 @@
+// Copyright (c) 2026 r10nw7fd3
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#pragma once
+
+struct ASTNode;
+struct ScopeASTNode;
+struct FnDeclASTNode;
+struct FnCallASTNode;
+struct NumericOpASTNode;
+struct VarBindASTNode;
+struct VarLookupASTNode;
+struct IfASTNode;
+struct ElseASTNode;
+struct WhileASTNode;
+struct CastASTNode;
+struct BuiltinFnCallASTNode;
+struct NumberASTNode;

@@ -1,0 +1,41 @@
+// Copyright (c) 2026 r10nw7fd3
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#pragma once
+
+#include <fstream>
+#include <vector>
+#include "forward.hpp"
+#include "data_type.hpp"
+
+class CTranspiler {
+public:
+	CTranspiler(const char* output, bool log);
+
+	bool transpile(ScopeASTNode& roots);
+	template<typename T>
+	void write(T& value);
+	void newline();
+
+private:
+	void print_prologue();
+	void print_builtin_functions();
+	void print_value_access(const char* var_name, const DataType& type);
+	void print_numeric_op(NumericOpASTNode& node);
+	void print_number(NumberASTNode& node);
+	void print_fn_call(FnCallASTNode& node);
+	void print_var_bind(VarBindASTNode& node);
+	void print_var_lookup(VarLookupASTNode& node);
+	void print_scope_var_decls(ScopeASTNode& scope);
+	void print_if(IfASTNode& node);
+	void print_else(ElseASTNode& node);
+	void print_while(WhileASTNode& node);
+	void print_cast(CastASTNode& node);
+	void print_builtin_fn_call(BuiltinFnCallASTNode& node);
+	void print_scope(ScopeASTNode& scope, bool print_var_decls = true);
+	void print_global_scope(ScopeASTNode& root);
+	void print_functions(std::vector<FnDeclASTNode*>& fns);
+
+	std::ofstream out_;
+	bool log_;
+};

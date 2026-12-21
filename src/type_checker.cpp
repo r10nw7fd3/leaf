@@ -1,0 +1,330 @@
+// Copyright (c) 2026 r10nw7fd3
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include <iostream>
+#include <algorithm>
+#include <ranges>
+#include <cassert>
+#include "type_checker.hpp"
+#include "parser.hpp"
+
+namespace ranges = std::ranges;
+namespace views = std::views;
+
+static auto g_deref_equal_to = [](const RefPtr<DataType>& a, const RefPtr<DataType>& b) { return *a == *b; };
+
+TypeChecker::TypeChecker(RefPtr<ScopeASTNode> root, std::string_view filename)
+		: root_(root), filename_(filename) {
+	collect_functions();
+}
+
+void TypeChecker::collect_functions() {
+	for(auto& node : root_->nodes) {
+		if(node->type == ASTNode::Type::FN_DECL) {
+			FnDeclASTNode& fn_decl_node = static_cast<FnDeclASTNode&>(*node);
+			functions_.insert({ fn_decl_node.name, fn_decl_node });
+		}
+	}
+}
+
+bool TypeChecker::type_check_function(FnDeclASTNode& node) {
+	if(node.has_attribute(FnDeclASTNode::Attribute::EXTERNAL))
+		return false;
+
+	for(const auto& data_type : node.arg_types)
+		type_stack_.push_back(data_type);
+
+	if(type_check_scope(*node.body))
+		return true;
+
+	if(!ranges::equal(type_stack_, node.ret_types, g_deref_equal_to)) {
+		err(node.line);
+		std::cerr << "Invalid return values in signature of " << node.name << std::endl;
+		return true;
+	}
+
+	return false;
+}
+
+bool TypeChecker::type_check_fn_call(FnCallASTNode& node) {
+	auto iter = functions_.find(node.name);
+	if(iter == functions_.end()) {
+		err(node.line);
+		std::cerr << "Could not find function " << node.name << std::endl;
+		return true;
+	}
+	FnDeclASTNode& fn_decl = iter->second;
+	std::vector<RefPtr<DataType>>& arg_types = fn_decl.arg_types;
+	size_t n_args = arg_types.size();
+
+	if(type_stack_.size() < n_args) {
+		err(node.line);
+		std::cerr << "Not enough arguments on the stack to call " << node.name << std::endl;
+		return true;
+	}
+
+	if(!ranges::equal(type_stack_ | views::drop(type_stack_.size() - n_args), arg_types, g_deref_equal_to)) {
+		err(node.line);
+		std::cerr << "Invalid arguments when calling " << node.name << std::endl;
+		return true;
+	}
+
+	while(n_args--)
+		type_stack_.pop_back();
+
+	for(const auto& data_type : fn_decl.ret_types) {
+		type_stack_.push_back(data_type);
+	}
+
+	return false;
+}
+
+bool TypeChecker::type_check_numeric_op(NumericOpASTNode& node) {
+	if(type_stack_.size() < 2) {
+		err(node.line);
+		std::cerr << "Stack underflow when executing numeric op" << std::endl;
+		return true;
+	}
+
+	RefPtr<DataType> type1 = std::move(type_stack_.back());
+	type_stack_.pop_back();
+	RefPtr<DataType> type2 = std::move(type_stack_.back());
+	type_stack_.pop_back();
+
+	if(*type1 != *type2) {
+		err(node.line);
+		std::cerr << "Arguments have different types when executing numeric op" << std::endl;
+		return true;
+	}
+
+	if(!type1->is_integer()) {
+		err(node.line);
+		std::cerr << "Numeric op excepts numeric types" << std::endl;
+		return true;
+	}
+
+	node.operands_type = type1;
+	type_stack_.push_back(std::move(type1));
+
+	return false;
+}
+
+bool TypeChecker::type_check_var_bind(VarBindASTNode& node) {
+	if(type_stack_.empty()) {
+		err(node.line);
+		std::cerr << "Tried to assign value to variable " << node.name << " but stack is empty" << std::endl;
+		return true;
+	}
+
+	if(!node.data_type.has_value()) {
+		node.data_type = type_stack_.back();
+		scope_stack_.back().push_back(&node);
+	}
+	else {
+		assert("This should be unreachable?" && 0);
+		if(*node.data_type.value() != *type_stack_.back()) {
+			err(node.line);
+			std::cerr << "Cannot assign value to variable " << node.name << " of a different type" << std::endl;
+			return true;
+		}
+	}
+	type_stack_.pop_back();
+
+	return false;
+}
+
+bool TypeChecker::type_check_var_lookup(VarLookupASTNode& node) {
+	for(auto info_iter = scope_stack_.rbegin(); info_iter != scope_stack_.rend(); ++info_iter) {
+		ScopeInfo& info = *info_iter;
+		auto iter = std::find_if(info.begin(), info.end(), [&node](auto* val) { return val->name == node.name; });
+		if(iter != info.end()) {
+			std::optional<RefPtr<DataType>>& maybe_data_type = (*iter)->data_type;
+			assert(maybe_data_type.has_value());
+			type_stack_.push_back(*maybe_data_type);
+			//node.var_type = *maybe_data_type;
+			return false;
+		}
+	}
+
+	err(node.line);
+	std::cerr << "Unbound variable " << node.name << std::endl;
+	return true;
+}
+
+bool TypeChecker::type_check_if(IfASTNode& node) {
+	if(type_stack_.empty()) {
+		err(node.line);
+		std::cerr << "If statement expects a condition but stack is empty" << std::endl;
+		return true;
+	}
+	type_stack_.pop_back();
+
+	node.type_stack_before_if = type_stack_;
+	bool res = type_check_scope(*node.body);
+	node.resulting_type_stack = type_stack_;
+
+	return res;
+}
+
+bool TypeChecker::type_check_else(ElseASTNode& node) {
+	IfASTNode* if_node = node.if_node;
+	assert(if_node);
+
+	type_stack_ = if_node->type_stack_before_if; // TODO: Probably don't need to make a copy
+
+	bool res = type_check_scope(*node.body);
+
+	if(!ranges::equal(type_stack_, if_node->resulting_type_stack, g_deref_equal_to)) {
+		err(if_node->line);
+		std::cerr << "Else and if blocks yield different stack effects" << std::endl;
+		return true;
+	}
+
+	return res;
+}
+
+bool TypeChecker::type_check_while(WhileASTNode& node) {
+	auto type_stack_before_while = std::move(type_stack_);
+	assert(type_stack_.size() == 0);
+	if(type_check_scope(*node.condition))
+		return true;
+
+	if(type_stack_.size() != 1 || type_stack_.back()->kind != DataTypeKind::U32) {
+		err(node.condition->line);
+		std::cerr << "While condition block must leave exactly one u32 on the stack" << std::endl;
+		return true;
+	}
+
+	type_stack_ = type_stack_before_while;
+
+	if(type_check_scope(*node.body))
+		return true;
+
+	if(!ranges::equal(type_stack_, type_stack_before_while, g_deref_equal_to)) {
+		err(node.body->line);
+		std::cerr << "While body must not yield any stack effects" << std::endl;
+		return true;
+	}
+
+	return false;
+}
+
+bool TypeChecker::type_check_cast(CastASTNode& node) {
+	if(type_stack_.back()->is_integer() && node.data_type->is_integer()) {
+		node.source_type = type_stack_.back();
+		type_stack_.pop_back();
+		type_stack_.push_back(node.data_type);
+	}
+	else {
+		err(node.line);
+		std::cerr << "Cannot cast " << type_stack_.back()->stringify() << " to " << node.data_type->stringify() << std::endl;
+		return true;
+	}
+
+	return false;
+}
+
+bool TypeChecker::type_check_scope(ScopeASTNode& node, bool scope_is_global) {
+	scope_stack_.emplace_back();
+	for(auto& val : node.nodes) {
+		if(type_check(*val))
+			return true;
+	}
+	if(!scope_is_global)
+		scope_stack_.pop_back();
+	return false;
+}
+
+bool TypeChecker::type_check_builtin_fn_call(BuiltinFnCallASTNode& node) {
+	switch(node.fn) {
+		case BuiltinFnType::SWAP: {
+			if(type_stack_.size() < 2) {
+				err(node.line);
+				std::cerr << "Swap operation expects two elements on the stack" << std::endl;
+				return true;
+			}
+
+			RefPtr<DataType> a = std::move(type_stack_.back());
+			type_stack_.pop_back();
+			RefPtr<DataType> b = std::move(type_stack_.back());
+			type_stack_.pop_back();
+
+			type_stack_.push_back(std::move(a));
+			type_stack_.push_back(std::move(b));
+			break;
+		}
+		case BuiltinFnType::DROP:
+			if(type_stack_.empty()) {
+				err(node.line);
+				std::cerr << "Drop operation expects an element on the stack" << std::endl;
+				return true;
+			}
+			type_stack_.pop_back();
+			break;
+		case BuiltinFnType::PRINT_I32:
+			if(type_stack_.empty() || type_stack_.back()->kind != DataTypeKind::I32) {
+				err(node.line);
+				std::cerr << "print_i32 expects an i32 on the stack" << std::endl;
+				return true;
+			}
+			type_stack_.pop_back();
+			break;
+		default:
+			assert(0);
+	}
+	return false;
+}
+
+bool TypeChecker::type_check_functions() {
+	for(auto& [k, v] : functions_) {
+		type_stack_ = {};
+		if(type_check_function(v))
+			return true;
+	}
+
+	return false;
+}
+
+bool TypeChecker::type_check(ASTNode& node) {
+	switch(node.type) {
+		case ASTNode::Type::SCOPE:
+			return type_check_scope(static_cast<ScopeASTNode&>(node));
+		case ASTNode::Type::NUMBER:
+			type_stack_.push_back(ref_ptr DataType{ DataTypeKind::I32, nullptr });
+			break;
+		case ASTNode::Type::FN_CALL:
+			return type_check_fn_call(static_cast<FnCallASTNode&>(node));
+		case ASTNode::Type::NUMERIC_OP:
+			return type_check_numeric_op(static_cast<NumericOpASTNode&>(node));
+		case ASTNode::Type::VAR_BIND:
+			return type_check_var_bind(static_cast<VarBindASTNode&>(node));
+		case ASTNode::Type::VAR_LOOKUP:
+			return type_check_var_lookup(static_cast<VarLookupASTNode&>(node));
+		case ASTNode::Type::IF:
+			return type_check_if(static_cast<IfASTNode&>(node));
+		case ASTNode::Type::ELSE:
+			return type_check_else(static_cast<ElseASTNode&>(node));
+		case ASTNode::Type::FN_DECL:
+			break;
+		case ASTNode::Type::WHILE:
+			return type_check_while(static_cast<WhileASTNode&>(node));
+		case ASTNode::Type::CAST:
+			return type_check_cast(static_cast<CastASTNode&>(node));
+		case ASTNode::Type::BUILTIN_FN_CALL:
+			return type_check_builtin_fn_call(static_cast<BuiltinFnCallASTNode&>(node));
+		default:
+			err(node.line);
+			std::cerr << "Could not type check node " << std::endl;
+			node.print();
+			assert(0);
+	}
+	return false;
+}
+
+bool TypeChecker::type_check() {
+	return type_check_scope(*root_, true) || type_check_functions();
+}
+
+void TypeChecker::err(int line) {
+	std::cerr << filename_ << ':' << line << ": Error: ";
+}

@@ -1,0 +1,240 @@
+// Copyright (c) 2026 r10nw7fd3
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#pragma once
+
+#include <vector>
+#include <iostream>
+#include <optional>
+#include <unordered_map>
+#include <set>
+#include "ptrs.hpp"
+#include "lexer.hpp"
+
+#define FOR_EACH_AST_NODE \
+	AST_NODE_ENUMERATOR(SCOPE, Scope) \
+	AST_NODE_ENUMERATOR(FN_DECL, FnDecl) \
+	AST_NODE_ENUMERATOR(NUMERIC_OP, NumericOp) \
+	AST_NODE_ENUMERATOR(NUMBER, Number) \
+	AST_NODE_ENUMERATOR(FN_CALL, FnCall) \
+	AST_NODE_ENUMERATOR(VAR_BIND, VarBind) \
+	AST_NODE_ENUMERATOR(FN_CALL_OR_VAR_LOOKUP, FnCallOrVarLookup) \
+	AST_NODE_ENUMERATOR(VAR_LOOKUP, VarLookup) \
+	AST_NODE_ENUMERATOR(IF, If) \
+	AST_NODE_ENUMERATOR(ELSE, Else) \
+	AST_NODE_ENUMERATOR(WHILE, While) \
+	AST_NODE_ENUMERATOR(CAST, Cast) \
+	AST_NODE_ENUMERATOR(BUILTIN_FN_CALL, BuiltinFnCall)
+
+// Strictly speaking some of these nodes do not directly represent the syntax
+struct ASTNode {
+	enum class Type {
+#define AST_NODE_ENUMERATOR(x, y) x,
+FOR_EACH_AST_NODE
+#undef AST_NODE_ENUMERATOR
+	};
+
+	ASTNode(Type typ, int lin)
+		: type(typ), line(lin) {}
+
+	Type type;
+	int line;
+
+	void print(int indent = 0);
+	virtual void print_impl(int indent) = 0;
+};
+
+struct VarBindASTNode;
+struct ScopeASTNode: public ASTNode {
+	ScopeASTNode(int line)
+		: ASTNode(Type::SCOPE, line) {}
+
+	virtual void print_impl(int indent) override;
+
+	std::vector<OwnPtr<ASTNode>> nodes;
+
+	// Attributed in misc_semantics
+	std::unordered_map<std::string_view, VarBindASTNode&> var_decls;
+};
+
+struct FnDeclASTNode: public ASTNode {
+	FnDeclASTNode(int line)
+		: ASTNode(Type::FN_DECL, line) {}
+
+	enum class Attribute {
+		EXTERNAL
+	};
+
+	virtual void print_impl(int indent) override;
+
+	inline void add_attribute(Attribute attrib) { attributes.insert(attrib); }
+	inline bool has_attribute(Attribute attrib) { return attributes.contains(attrib); }
+
+	std::string name;
+	std::vector<RefPtr<DataType>> arg_types;
+	std::vector<RefPtr<DataType>> ret_types;
+	std::set<Attribute> attributes;
+	OwnPtr<ScopeASTNode> body;
+};
+
+struct NumericOpASTNode: public ASTNode {
+	NumericOpASTNode(int line)
+		: ASTNode(Type::NUMERIC_OP, line) {}
+
+	virtual void print_impl(int indent) override;
+
+	enum class OpType {
+		ADD,
+		SUB,
+		MUL,
+		DIV
+	};
+
+	OpType op_type;
+
+	// Attributed by TypeChecker
+	std::optional<RefPtr<DataType>> operands_type;
+};
+
+struct NumberASTNode: public ASTNode {
+	NumberASTNode(int line)
+		: ASTNode(Type::NUMBER, line) {}
+
+	virtual void print_impl(int indent) override;
+
+	long long value;
+};
+
+struct FnCallASTNode: public ASTNode {
+	FnCallASTNode(int line)
+		: ASTNode(Type::FN_CALL, line) {}
+
+	virtual void print_impl(int indent) override;
+
+	std::string name;
+};
+
+struct VarBindASTNode: public ASTNode {
+	VarBindASTNode(int line)
+		: ASTNode(Type::VAR_BIND, line) {}
+
+	virtual void print_impl(int indent) override;
+
+	std::string name;
+
+	// Attributed by TypeChecker
+	std::optional<RefPtr<DataType>> data_type;
+};
+
+struct FnCallOrVarLookupASTNode: public ASTNode {
+	FnCallOrVarLookupASTNode(int line)
+		: ASTNode(Type::FN_CALL_OR_VAR_LOOKUP, line) {}
+
+	virtual void print_impl(int indent) override;
+
+	std::string name;
+};
+
+struct VarLookupASTNode: public ASTNode {
+	VarLookupASTNode(int line)
+		: ASTNode(Type::VAR_LOOKUP, line) {}
+
+	virtual void print_impl(int indent) override;
+
+	std::string name;
+
+	// Attributed by TypeChecker
+	//std::optional<DataType> var_type;
+};
+
+struct IfASTNode: public ASTNode {
+	IfASTNode(int line)
+		: ASTNode(Type::IF, line) {}
+
+	virtual void print_impl(int indent) override;
+
+	OwnPtr<ScopeASTNode> body;
+
+	// Attributed by TypeChecker
+	std::vector<RefPtr<DataType>> type_stack_before_if;
+	std::vector<RefPtr<DataType>> resulting_type_stack;
+};
+
+struct ElseASTNode: public ASTNode {
+	ElseASTNode(int line)
+		: ASTNode(Type::ELSE, line) {}
+
+	virtual void print_impl(int indent) override;
+
+	OwnPtr<ScopeASTNode> body;
+	IfASTNode* if_node;
+};
+
+struct WhileASTNode: public ASTNode {
+	WhileASTNode(int line)
+		: ASTNode(Type::WHILE, line) {}
+
+	virtual void print_impl(int indent) override;
+
+	OwnPtr<ScopeASTNode> condition;
+	OwnPtr<ScopeASTNode> body;
+};
+
+struct CastASTNode: public ASTNode {
+	CastASTNode(int line)
+		: ASTNode(Type::CAST, line) {}
+
+	virtual void print_impl(int indent) override;
+
+	RefPtr<DataType> data_type;
+
+	// Attributed by TypeChecker
+	std::optional<RefPtr<DataType>> source_type;
+};
+
+struct BuiltinFnCallASTNode: public ASTNode {
+	BuiltinFnCallASTNode(int line)
+		: ASTNode(Type::BUILTIN_FN_CALL, line) {}
+
+	virtual void print_impl(int indent) override;
+
+	BuiltinFnType fn;
+
+	// Attributed by TypeChecker
+	std::optional<RefPtr<DataType>> source_type;
+};
+
+class Parser {
+public:
+	Parser(std::string_view code, std::string_view filename, bool print_tokens)
+		: lexer_(code), filename_(filename), print_tokens_(print_tokens) {}
+
+	OwnPtr<ScopeASTNode> parse();
+
+private:
+	OwnPtr<VarBindASTNode> parse_var_bind();
+	OwnPtr<NumericOpASTNode> parse_numeric_op();
+	OwnPtr<NumberASTNode> parse_number();
+	OwnPtr<ScopeASTNode> parse_scope();
+	OwnPtr<FnDeclASTNode> parse_fn_decl();
+	OwnPtr<IfASTNode> parse_if();
+	OwnPtr<ElseASTNode> parse_else();
+	OwnPtr<WhileASTNode> parse_while();
+	OwnPtr<CastASTNode> parse_as();
+
+	inline void next() {
+		tok_ = lexer_.next();
+		if(print_tokens_)
+			tok_.print();
+	}
+
+	bool expect(Token::Type type);
+	bool expect_next(Token::Type type);
+
+	inline void err() { std::cerr << filename_ << ':' << tok_.line << ": Error: "; }
+
+	Lexer lexer_;
+	Token tok_;
+	std::string_view filename_;
+	bool print_tokens_;
+};

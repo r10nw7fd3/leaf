@@ -1,0 +1,79 @@
+// Copyright (c) 2026 r10nw7fd3
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#pragma once
+
+#include <variant>
+#include <string>
+#include <cctype>
+#include "common.hpp"
+#include "data_type.hpp"
+#include "ptrs.hpp"
+
+#define FOR_EACH_TOKEN_TYPE \
+		TOKEN_TYPE_ENUMERATOR(END) \
+		TOKEN_TYPE_ENUMERATOR(COLON) \
+		TOKEN_TYPE_ENUMERATOR(IDENTIFIER) \
+		TOKEN_TYPE_ENUMERATOR(NUMBER) \
+		TOKEN_TYPE_ENUMERATOR(FN) \
+		TOKEN_TYPE_ENUMERATOR(OCURLY) \
+		TOKEN_TYPE_ENUMERATOR(CCURLY) \
+		TOKEN_TYPE_ENUMERATOR(PLUS) \
+		TOKEN_TYPE_ENUMERATOR(MINUS) \
+		TOKEN_TYPE_ENUMERATOR(ASTERISK) \
+		TOKEN_TYPE_ENUMERATOR(SLASH) \
+		TOKEN_TYPE_ENUMERATOR(ARROW) \
+		TOKEN_TYPE_ENUMERATOR(EQ_SIGN) \
+		TOKEN_TYPE_ENUMERATOR(DATA_TYPE) \
+		TOKEN_TYPE_ENUMERATOR(IF) \
+		TOKEN_TYPE_ENUMERATOR(ELSE) \
+		TOKEN_TYPE_ENUMERATOR(WHILE) \
+		TOKEN_TYPE_ENUMERATOR(AS) \
+		TOKEN_TYPE_ENUMERATOR(BUILTIN) \
+		TOKEN_TYPE_ENUMERATOR(AT_SIGN)
+
+struct Token {
+	enum class Type {
+#define TOKEN_TYPE_ENUMERATOR(x) x,
+FOR_EACH_TOKEN_TYPE
+#undef TOKEN_TYPE_ENUMERATOR
+	};
+
+	int line;
+	Type type;
+	std::variant<std::monostate, std::string,
+		long long, OwnPtr<DataType>, BuiltinFnType> value {};
+
+	void print();
+};
+
+static inline std::string_view stringify_token_type(Token::Type type) {
+	switch(type) {
+#define TOKEN_TYPE_ENUMERATOR(x) case Token::Type::x: return #x##sv;
+FOR_EACH_TOKEN_TYPE
+#undef TOKEN_TYPE_ENUMERATOR
+		default:
+			assert(0);
+	}
+}
+
+class Lexer {
+public:
+	Lexer(std::string_view code)
+		: code_(code) {}
+
+	Token next();
+private:
+	std::string_view code_;
+	int line_ = 1;
+
+	inline bool eof() { return code_.size() == 0; }
+	inline void chop() { code_.remove_prefix(1); }
+	inline char ch() { return code_.front(); }
+
+	inline bool is_valid_identifier() {
+		return
+			!isspace(ch()) /*&& !isdigit(ch()) */&&
+			ch() != ':';
+	}
+};

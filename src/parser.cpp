@@ -1,0 +1,471 @@
+// Copyright (c) 2026 r10nw7fd3
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include <iostream>
+#include <cassert>
+#include "parser.hpp"
+
+static inline void print_indent(int indent) {
+	while(indent--)
+		std::cerr << "  ";
+}
+
+void ASTNode::print(int indent) {
+	switch(type) {
+#define AST_NODE_ENUMERATOR(x, y) case Type::x: static_cast<y##ASTNode*>(this)->print_impl(indent); break;
+FOR_EACH_AST_NODE
+#undef AST_NODE_ENUMERATOR
+		default:
+			assert(0);
+	}
+}
+
+void ScopeASTNode::print_impl(int indent) {
+	print_indent(indent);
+	std::cerr << "SCOPE" << std::endl;
+	for(auto& node : nodes)
+		node->print(indent + 1);
+}
+
+void FnDeclASTNode::print_impl(int indent) {
+	print_indent(indent);
+	std::cerr << "FN_DECL " << name << ": ";
+	for(const auto& arg : arg_types) {
+		std::cerr << arg->stringify() << ' ';
+	}
+
+	std::cerr << "-> ";
+
+	for(const auto& ret : ret_types) {
+		std::cerr << ret->stringify() << ' ';
+	}
+
+	std::cerr << std::endl;
+
+	body->print(indent + 1);
+}
+
+void VarBindASTNode::print_impl(int indent) {
+	print_indent(indent);
+	std::cerr << "VAR_BIND " << name << std::endl;
+}
+
+void NumericOpASTNode::print_impl(int indent) {
+	print_indent(indent);
+	std::cerr << "NUMERIC_OP ";
+	switch(op_type) {
+		case OpType::ADD: std::cerr << '+'; break;
+		case OpType::SUB: std::cerr << '-'; break;
+		case OpType::MUL: std::cerr << '*'; break;
+		case OpType::DIV: std::cerr << '/'; break;
+		default:
+			assert(0);
+	}
+	std::cerr << std::endl;
+}
+
+void NumberASTNode::print_impl(int indent) {
+	print_indent(indent);
+	std::cerr << "NUMBER " << value << std::endl;
+}
+
+void FnCallASTNode::print_impl(int indent) {
+	print_indent(indent);
+	std::cerr << "FN_CALL " << name << std::endl;
+}
+
+void FnCallOrVarLookupASTNode::print_impl(int indent) {
+	print_indent(indent);
+	std::cerr << "FN_CALL_OR_VAR_LOOKUP " << name << std::endl;
+}
+
+void VarLookupASTNode::print_impl(int indent) {
+	print_indent(indent);
+	std::cerr << "VAR_LOOKUP " << name << std::endl;
+}
+
+void IfASTNode::print_impl(int indent) {
+	print_indent(indent);
+	std::cerr << "IF" << std::endl;
+	body->print(indent + 1);
+}
+
+void ElseASTNode::print_impl(int indent) {
+	print_indent(indent);
+	std::cerr << "ELSE" << std::endl;
+	body->print(indent + 1);
+}
+
+void WhileASTNode::print_impl(int indent) {
+	print_indent(indent);
+	std::cerr << "WHILE" << std::endl;
+	condition->print(indent + 1);
+	body->print(indent + 1);
+	
+}
+
+void CastASTNode::print_impl(int indent) {
+	print_indent(indent);
+	std::cerr << "CAST " << data_type->stringify() << std::endl;
+}
+
+void BuiltinFnCallASTNode::print_impl(int indent) {
+	print_indent(indent);
+	std::cerr << "BUILTIN_FN_CALL " << stringify_builtin_fn_type(fn) << std::endl;
+}
+
+OwnPtr<NumericOpASTNode> Parser::parse_numeric_op() {
+	auto node = own_ptr NumericOpASTNode(tok_.line);
+	switch(tok_.type) {
+		case Token::Type::PLUS: node->op_type = NumericOpASTNode::OpType::ADD; break;
+		case Token::Type::MINUS: node->op_type = NumericOpASTNode::OpType::SUB; break;
+		case Token::Type::ASTERISK: node->op_type = NumericOpASTNode::OpType::MUL; break;
+		case Token::Type::SLASH: node->op_type = NumericOpASTNode::OpType::DIV; break;
+		default:
+			assert(0);
+	}
+	next();
+	return node;
+}
+
+OwnPtr<NumberASTNode> Parser::parse_number() {
+	if(expect(Token::Type::NUMBER))
+		return nullptr;
+
+	auto node = own_ptr NumberASTNode(tok_.line);
+	node->value = std::get<long long>(tok_.value);
+	next();
+
+	return node;
+}
+
+OwnPtr<VarBindASTNode> Parser::parse_var_bind() {
+	if(expect_next(Token::Type::EQ_SIGN))
+		return nullptr;
+
+	if(expect(Token::Type::IDENTIFIER))
+		return nullptr;
+
+	auto node = own_ptr VarBindASTNode(tok_.line);
+	node->name = std::move(std::get<std::string>(tok_.value));
+
+	next();
+
+	return node;
+}
+
+OwnPtr<IfASTNode> Parser::parse_if() {
+	if(expect_next(Token::Type::IF))
+		return nullptr;
+	if(expect_next(Token::Type::OCURLY))
+		return nullptr;
+
+	auto node = own_ptr IfASTNode(tok_.line);
+	node->body = parse_scope();
+	if(!node->body)
+		return nullptr;
+	return node;
+}
+
+OwnPtr<ElseASTNode> Parser::parse_else() {
+	if(expect_next(Token::Type::ELSE))
+		return nullptr;
+	if(expect_next(Token::Type::OCURLY))
+		return nullptr;
+
+	auto node = own_ptr ElseASTNode(tok_.line);
+	node->body = parse_scope();
+	if(!node->body)
+		return nullptr;
+	return node;
+}
+
+OwnPtr<WhileASTNode> Parser::parse_while() {
+	if(expect_next(Token::Type::WHILE))
+		return nullptr;
+	if(expect_next(Token::Type::OCURLY))
+		return nullptr;
+
+	auto node = own_ptr WhileASTNode(tok_.line);
+
+	node->condition = parse_scope();
+	if(!node->condition)
+		return nullptr;
+
+	if(expect_next(Token::Type::OCURLY))
+		return nullptr;
+
+	node->body = parse_scope();
+	if(!node->body)
+		return nullptr;
+
+	return node;
+}
+
+OwnPtr<CastASTNode> Parser::parse_as() {
+	int as_line = tok_.line;
+	if(expect_next(Token::Type::AS))
+		return nullptr;
+
+	if(expect(Token::Type::DATA_TYPE))
+		return nullptr;
+
+	auto node = own_ptr CastASTNode(as_line);
+	node->data_type = std::move(std::get<OwnPtr<DataType>>(tok_.value));
+
+	next();
+
+	return node;
+}
+
+OwnPtr<ScopeASTNode> Parser::parse_scope() {
+	auto scope = own_ptr ScopeASTNode(tok_.line);
+	while(tok_.type != Token::Type::CCURLY) {
+		switch(tok_.type) {
+			case Token::Type::PLUS: 
+			case Token::Type::MINUS:
+			case Token::Type::ASTERISK:
+			case Token::Type::SLASH: {
+				auto node = parse_numeric_op();
+				if(!node)
+					return nullptr;
+				scope->nodes.push_back(std::move(node));
+				break;
+			}
+			case Token::Type::NUMBER: {
+				auto node = parse_number();
+				if(!node)
+					return nullptr;
+				scope->nodes.push_back(std::move(node));
+				break;
+			}
+			case Token::Type::IDENTIFIER: {
+				auto node = own_ptr FnCallOrVarLookupASTNode(tok_.line);
+				node->name = std::move(std::get<std::string>(tok_.value));
+				scope->nodes.push_back(std::move(node));
+				next();
+				break;
+			}
+			case Token::Type::EQ_SIGN: {
+				auto node = parse_var_bind();
+				if(!node)
+					return nullptr;
+				scope->nodes.push_back(std::move(node));
+				break;
+			}
+			case Token::Type::IF: {
+				auto node = parse_if();
+				if(!node)
+					return nullptr;
+				scope->nodes.push_back(std::move(node));
+				break;
+			}
+			case Token::Type::ELSE: {
+				auto node = parse_else();
+				if(!node)
+					return nullptr;
+				scope->nodes.push_back(std::move(node));
+				break;
+			}
+			case Token::Type::WHILE: {
+				auto node = parse_while();
+				if(!node)
+					return nullptr;
+				scope->nodes.push_back(std::move(node));
+				break;
+			}
+			case Token::Type::AS: {
+				auto node = parse_as();
+				if(!node)
+					return nullptr;
+				scope->nodes.push_back(std::move(node));
+				break;
+			}
+			case Token::Type::BUILTIN: {
+				auto node = own_ptr BuiltinFnCallASTNode(tok_.line);
+				node->fn = std::get<BuiltinFnType>(tok_.value);
+				scope->nodes.push_back(std::move(node));
+				next();
+				break;
+			}
+			default:
+				err();
+				std::cerr << "Unexpected token: ";
+				tok_.print();
+				return nullptr;
+		}
+	}
+	next();
+	return scope;
+}
+
+OwnPtr<FnDeclASTNode> Parser::parse_fn_decl() {
+	int line = tok_.line;
+	if(expect_next(Token::Type::FN))
+		return nullptr;
+
+
+	if(expect(Token::Type::IDENTIFIER))
+		return nullptr;
+
+	auto fn_decl = own_ptr FnDeclASTNode(line);
+	fn_decl->name = std::move(std::get<std::string>(tok_.value));
+	next();
+
+	if(expect_next(Token::Type::COLON))
+		return nullptr;
+	
+
+	while(tok_.type == Token::Type::DATA_TYPE) {
+		fn_decl->arg_types.push_back(std::move(std::get<OwnPtr<DataType>>(tok_.value)));
+		next();
+	}
+
+	if(expect_next(Token::Type::ARROW))
+		return nullptr;
+
+	while(tok_.type == Token::Type::DATA_TYPE) {
+		fn_decl->ret_types.push_back(std::move(std::get<OwnPtr<DataType>>(tok_.value)));
+		next();
+	}
+
+	if(tok_.type == Token::Type::AT_SIGN) {
+		next();
+		if(expect(Token::Type::IDENTIFIER))
+			return nullptr;
+
+		auto& attribute = std::get<std::string>(tok_.value);
+		if(attribute == "external")
+			fn_decl->add_attribute(FnDeclASTNode::Attribute::EXTERNAL);
+		else {
+			err();
+			std::cerr << "Unrecognized function attribute: " << attribute << std::endl;
+			return nullptr;
+		}
+
+		next();
+	}
+
+	if(expect_next(Token::Type::OCURLY))
+		return nullptr;
+
+	fn_decl->body = std::move(parse_scope());
+	if(!fn_decl->body)
+		return nullptr;
+
+	if(fn_decl->has_attribute(FnDeclASTNode::Attribute::EXTERNAL) && fn_decl->body->nodes.size() != 0) {
+		err();
+		std::cerr << "External functions must have an empty body" << std::endl;
+		return nullptr;
+	}
+
+	return fn_decl;
+}
+
+OwnPtr<ScopeASTNode> Parser::parse() {
+	next();
+	auto root = own_ptr ScopeASTNode(tok_.line);
+	while(tok_.type != Token::Type::END) {
+		switch(tok_.type) {
+			case Token::Type::END:
+				return root;
+			case Token::Type::PLUS: 
+			case Token::Type::MINUS:
+			case Token::Type::ASTERISK:
+			case Token::Type::SLASH: {
+				auto node = parse_numeric_op();
+				if(!node)
+					return nullptr;
+				root->nodes.push_back(std::move(node));
+				break;
+			}
+			case Token::Type::FN: {
+				 auto node = parse_fn_decl();
+				if(!node)
+					return nullptr;
+				root->nodes.push_back(std::move(node));
+				break;
+			}
+			case Token::Type::NUMBER: {
+				auto node = parse_number();
+				if(!node)
+					return nullptr;
+				root->nodes.push_back(std::move(node));
+				break;
+			}
+			case Token::Type::IDENTIFIER: {
+				auto node = own_ptr FnCallOrVarLookupASTNode(tok_.line);
+				node->name = std::move(std::get<std::string>(tok_.value));
+				root->nodes.push_back(std::move(node));
+				next();
+				break;
+			}
+			case Token::Type::EQ_SIGN: {
+				auto node = parse_var_bind();
+				if(!node)
+					return nullptr;
+				root->nodes.push_back(std::move(node));
+				break;
+			}
+			case Token::Type::IF: {
+				auto node = parse_if();
+				if(!node)
+					return nullptr;
+				root->nodes.push_back(std::move(node));
+				break;
+			}
+			case Token::Type::ELSE: {
+				auto node = parse_else();
+				if(!node)
+					return nullptr;
+				root->nodes.push_back(std::move(node));
+				break;
+			}
+			case Token::Type::WHILE: {
+				auto node = parse_while();
+				if(!node)
+					return nullptr;
+				root->nodes.push_back(std::move(node));
+				break;
+			}
+			case Token::Type::AS: {
+				auto node = parse_as();
+				if(!node)
+					return nullptr;
+				root->nodes.push_back(std::move(node));
+				break;
+			}
+			case Token::Type::BUILTIN: {
+				auto node = own_ptr BuiltinFnCallASTNode(tok_.line);
+				node->fn = std::get<BuiltinFnType>(tok_.value);
+				root->nodes.push_back(std::move(node));
+				next();
+				break;
+			}
+			default:
+				err();
+				std::cerr << "Unexpected token: ";
+				tok_.print();
+				return nullptr;
+		}
+	}
+	return root;
+}
+
+bool Parser::expect(Token::Type type) {
+	if(tok_.type != type) {
+		err();
+		std::cerr << "Expected " << stringify_token_type(type) << ", got "
+			<< stringify_token_type(tok_.type) << std::endl;
+		return true;
+	}
+	return false;
+}
+
+bool Parser::expect_next(Token::Type type) {
+	if(!expect(type)) {
+		next();
+		return false;
+	}
+	return true;
+}
