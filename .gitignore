@@ -1,5 +1,7 @@
 build/
 output
-./leaf
+/leaf
+/fibonacci
 *.lf.c
 test.lf
+*.sw?

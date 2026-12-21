@@ -23,6 +23,10 @@ void Token::print() {
 		case Type::WHILE:
 		case Type::AS:
 		case Type::AT_SIGN:
+		case Type::LESS:
+		case Type::LESS_OR_EQUAL:
+		case Type::GREATER:
+		case Type::GREATER_OR_EQUAL:
 			std::cerr << stringify_token_type(type) << std::endl;
 			break;
 		case Type::NUMBER:
@@ -33,9 +37,6 @@ void Token::print() {
 			break;
 		case Type::DATA_TYPE:
 			std::cerr << "DATA_TYPE " << std::get<OwnPtr<DataType>>(value)->stringify() << std::endl;
-			break;
-		case Type::BUILTIN:
-			std::cerr << "BUILTIN " << stringify_builtin_fn_type(std::get<BuiltinFnType>(value)) << std::endl;
 			break;
 		default:
 			assert(0);
@@ -57,12 +58,6 @@ static const std::pair<const char*, DataTypeKind> g_types[] = {
 	{ "u16", DataTypeKind::U16 },
 	{ "i64", DataTypeKind::I64 },
 	{ "u64", DataTypeKind::U64 }
-};
-
-static const std::pair<const char*, BuiltinFnType> g_builtin_functions[] = {
-	{ "swap", BuiltinFnType::SWAP },
-	{ "drop", BuiltinFnType::DROP },
-	{ "print_i32", BuiltinFnType::PRINT_I32 }
 };
 
 Token Lexer::next() {
@@ -128,6 +123,24 @@ Token Lexer::next() {
 		return Token { line_, Token::Type::AT_SIGN };
 	}
 
+	if(ch() == '<') {
+		chop();
+		if(!eof() && ch() == '=') {
+			chop();
+			return Token { line_, Token::Type::LESS_OR_EQUAL };
+		}
+		return Token { line_, Token::Type::LESS };
+	}
+
+	if(ch() == '>') {
+		chop();
+		if(!eof() && ch() == '=') {
+			chop();
+			return Token { line_, Token::Type::GREATER_OR_EQUAL };
+		}
+		return Token { line_, Token::Type::GREATER };
+	}
+
 	if(isdigit(ch())) {
 		int number = 0;
 		do {
@@ -154,10 +167,6 @@ Token Lexer::next() {
 	for(auto [name, kind] : g_types)
 		if(identifier == name)
 			return Token { line_, Token::Type::DATA_TYPE, own_ptr DataType{ kind, nullptr } };
-
-	for(auto [name, fn] : g_builtin_functions)
-		if(identifier == name)
-			return Token { line_, Token::Type::BUILTIN, fn };
 
 	return Token { line_, Token::Type::IDENTIFIER, std::move(identifier) };
 }

@@ -8,9 +8,6 @@
 #include "type_checker.hpp"
 #include "parser.hpp"
 
-namespace ranges = std::ranges;
-namespace views = std::views;
-
 static auto g_deref_equal_to = [](const RefPtr<DataType>& a, const RefPtr<DataType>& b) { return *a == *b; };
 
 TypeChecker::TypeChecker(RefPtr<ScopeASTNode> root, std::string_view filename)
@@ -103,7 +100,7 @@ bool TypeChecker::type_check_numeric_op(NumericOpASTNode& node) {
 		return true;
 	}
 
-	node.operands_type = type1;
+	node.operands_type = type1; // TODO: Comparison operations should result in a u32
 	type_stack_.push_back(std::move(type1));
 
 	return false;
@@ -136,7 +133,7 @@ bool TypeChecker::type_check_var_bind(VarBindASTNode& node) {
 bool TypeChecker::type_check_var_lookup(VarLookupASTNode& node) {
 	for(auto info_iter = scope_stack_.rbegin(); info_iter != scope_stack_.rend(); ++info_iter) {
 		ScopeInfo& info = *info_iter;
-		auto iter = std::find_if(info.begin(), info.end(), [&node](auto* val) { return val->name == node.name; });
+		auto iter = ranges::find_if(info, [&node](auto* val) { return val->name == node.name; });
 		if(iter != info.end()) {
 			std::optional<RefPtr<DataType>>& maybe_data_type = (*iter)->data_type;
 			assert(maybe_data_type.has_value());
@@ -257,14 +254,6 @@ bool TypeChecker::type_check_builtin_fn_call(BuiltinFnCallASTNode& node) {
 			if(type_stack_.empty()) {
 				err(node.line);
 				std::cerr << "Drop operation expects an element on the stack" << std::endl;
-				return true;
-			}
-			type_stack_.pop_back();
-			break;
-		case BuiltinFnType::PRINT_I32:
-			if(type_stack_.empty() || type_stack_.back()->kind != DataTypeKind::I32) {
-				err(node.line);
-				std::cerr << "print_i32 expects an i32 on the stack" << std::endl;
 				return true;
 			}
 			type_stack_.pop_back();

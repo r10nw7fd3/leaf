@@ -12,7 +12,7 @@ CTranspiler::CTranspiler(const char* output, bool log)
 }
 
 template<typename T>
-void CTranspiler::write(T& value) {
+void CTranspiler::write(const T& value) {
 	if(log_)
 		std::cout << value;
 	out_ << value;
@@ -39,42 +39,40 @@ Value pop(void) { assert(sp > g_stack); return *--sp; })?");
 }
 
 void CTranspiler::print_builtin_functions() {
-	out_ << R"?(void swap(void) {
+	write(R"?(void swap(void) {
 Value op1, op2;
 op1 = pop(); op2 = pop();
 push(op1); push(op2);
-})?" << std::endl;
+})?");
+	newline();
 
-	out_ << R"?(void drop(void) {
+	write(R"?(void drop(void) {
 pop();
-})?" << std::endl;
-
-	out_ << R"?(void print_i32(void) {
-printf("%d\n", pop().as_i32);
-})?" << std::endl;
-
+})?");
+	newline();
 }
 
 void CTranspiler::print_value_access(const char* var_name, const DataType& type) {
-	out_ << var_name << '.';
+	write(var_name);
+	write('.');
 	switch(type.kind) {
 		case DataTypeKind::I32:
-			out_ << "as_i32";
+			write("as_i32");
 			break;
 		case DataTypeKind::U32:
-			out_ << "as_u32";
+			write("as_u32");
 			break;
 		case DataTypeKind::I16:
-			out_ << "as_i16";
+			write("as_i16");
 			break;
 		case DataTypeKind::U16:
-			out_ << "as_u16";
+			write("as_u16");
 			break;
 		case DataTypeKind::I64:
-			out_ << "as_i64";
+			write("as_i64");
 			break;
 		case DataTypeKind::U64:
-			out_ << "as_u64";
+			write("as_u64");
 			break;
 		default:
 			assert(0);
@@ -82,78 +80,111 @@ void CTranspiler::print_value_access(const char* var_name, const DataType& type)
 }
 
 void CTranspiler::print_numeric_op(NumericOpASTNode& node) {
-	out_ << "op1 = pop(); op2 = pop();" << std::endl;
+	write("op1 = pop(); op2 = pop();");
+	newline();
 	print_value_access("op1", *node.operands_type.value());
-	out_ << " = ";
+	write(" = ");
 	print_value_access("op2", *node.operands_type.value());
 	switch(node.op_type) {
-		case NumericOpASTNode::OpType::ADD: out_ << " + "; break;
-		case NumericOpASTNode::OpType::SUB: out_ << " - "; break;
-		case NumericOpASTNode::OpType::MUL: out_ << " * "; break;
-		case NumericOpASTNode::OpType::DIV: out_ << " / "; break;
+		case NumericOpASTNode::OpType::ADD: write(" + "); break;
+		case NumericOpASTNode::OpType::SUB: write(" - "); break;
+		case NumericOpASTNode::OpType::MUL: write(" * "); break;
+		case NumericOpASTNode::OpType::DIV: write(" / "); break;
+		case NumericOpASTNode::OpType::LESS: write(" < "); break;
+		case NumericOpASTNode::OpType::LESS_OR_EQUAL: write(" <= "); break;
+		case NumericOpASTNode::OpType::GREATER: write(" > "); break;
+		case NumericOpASTNode::OpType::GREATER_OR_EQUAL: write(" >= "); break;
 		default: assert(0);
 	}
 	print_value_access("op1", *node.operands_type.value());
-	out_ << "; push(op1);" << std::endl;
+	write("; push(op1);");
+	newline();
 }
 
 void CTranspiler::print_number(NumberASTNode& node) {
-	out_ << "op1.as_i32 = " << node.value << ";" << std::endl;
-	out_ << "push(op1);" << std::endl;
+	write("op1.as_i32 = ");
+	write(node.value);
+	write(';');
+	newline();
+	write("push(op1);");
+	newline();
 }
 
 void CTranspiler::print_fn_call(FnCallASTNode& node) {
-	out_ << node.name << "();" << std::endl;
+	write(node.name);
+	write("();");
+	newline();
 }
 
 void CTranspiler::print_var_bind(VarBindASTNode& node) {
-	out_ << node.name << " = pop();" << std::endl;
+	write(node.name);
+	write(" = pop();");
+	newline();
 }
 
 void CTranspiler::print_var_lookup(VarLookupASTNode& node) {
-	out_ << "push(" << node.name << ");" << std::endl;
+	write("push(");
+	write(node.name);
+	write(");");
+	newline();
 }
 
 void CTranspiler::print_scope_var_decls(ScopeASTNode& scope) {
 	for(auto& [name, node] : scope.var_decls) {
-		out_ << "Value " << name << ';' << std::endl;
+		write("Value ");
+		write(name);
+		write(';');
+		newline();
 	}
 }
 
 void CTranspiler::print_if(IfASTNode& node) {
-	out_ << "if(pop().as_u32) {" << std::endl;
+	write("if(pop().as_u32) {");
+	newline();
 	print_scope(*node.body);
-	out_ << "}" << std::endl;
+	write('}');
+	newline();
 }
 
 void CTranspiler::print_else(ElseASTNode& node) {
-	out_ << "else {" << std::endl;
+	write("else {");
 	print_scope(*node.body);
-	out_ << "}" << std::endl;
+	write('}');
+	newline();
 }
 
 void CTranspiler::print_while(WhileASTNode& node) {
-	out_ << "while(1) {" << std::endl;
-	out_ << "{ ";
+	write("while(1) {");
+	newline();
+	write("{ ");
 	print_scope(*node.condition);
-	out_ << " if(!pop().as_u32) break; }" << std::endl;
+	write(" if(!pop().as_u32) break; }");
+	newline();
 	print_scope(*node.body);
-	out_ << "}" << std::endl;
+	write('}');
+	newline();
 }
 
 // Generally this is not needed but it is UB to access member
 // that wasn't most recently assigned to
 void CTranspiler::print_cast(CastASTNode& node) {
-	out_ << "op1 = pop();" << std::endl;
+	write("op1 = pop();");
+	newline();
 	print_value_access("op1", *node.data_type);
-	out_ << " = (" << node.data_type->stringify() << ") ";
+	write(" = (");
+	write(node.data_type->stringify());
+	write(") ");
 	print_value_access("op1", *node.source_type.value());
-	out_ << ";" << std::endl;
-	out_ << "push(op1);" << std::endl;
+	write(";");
+	newline();
+	write("push(op1);");
+	newline();
 }
 
 void CTranspiler::print_builtin_fn_call(BuiltinFnCallASTNode& node) {
-	out_ << stringify_builtin_fn_type(node.fn) << "();" << std::endl;
+	write(stringify_builtin_fn_type(node.fn));
+	write("();");
+	newline();
 }
 
 void CTranspiler::print_scope(ScopeASTNode& scope, bool print_var_decls) {
@@ -202,10 +233,15 @@ void CTranspiler::print_scope(ScopeASTNode& scope, bool print_var_decls) {
 
 void CTranspiler::print_global_scope(ScopeASTNode& root) {
 	print_scope_var_decls(root);
-	out_ << std::endl << "int main(void) {" << std::endl;
-	out_ << "Value op1, op2;" << std::endl;
+	newline();
+	write("int main(void) {");
+	newline();
+	write("Value op1, op2;");
+	newline();
 	print_scope(root, false);
-	out_ << "}" << std::endl << std::endl;
+	write('}');
+	newline();
+	newline();
 }
 
 void CTranspiler::print_functions(std::vector<FnDeclASTNode*>& fns) {
@@ -215,10 +251,16 @@ void CTranspiler::print_functions(std::vector<FnDeclASTNode*>& fns) {
 		if(node.has_attribute(FnDeclASTNode::Attribute::EXTERNAL))
 			continue;
 
-		out_ << "void " << node.name << "(void) {" << std::endl;
-		out_ << "Value op1, op2;" << std::endl;
+		write("void ");
+		write(node.name);
+		write("(void) {");
+		newline();
+		write("Value op1, op2;");
+		newline();
 		print_scope(*node.body);
-		out_ << "}" << std::endl << std::endl;
+		write('}');
+		newline();
+		newline();
 	}
 }
 
@@ -230,13 +272,17 @@ bool CTranspiler::transpile(ScopeASTNode& root) {
 	}
 
 	print_prologue();
-	out_ << std::endl;
+	newline();
 	print_builtin_functions();
-	out_ << std::endl;
+	newline();
 
-	for(auto* val : fns)
-		out_ << "void " << val->name << "(void);" << std::endl;
-	out_ << std::endl;
+	for(auto* val : fns) {
+		write("void ");
+		write(val->name);
+		write("(void);");
+		newline();
+	}
+	newline();
 
 	print_global_scope(root);
 	print_functions(fns);

@@ -14,7 +14,7 @@ public:
 
 	bool transpile(ScopeASTNode& roots);
 	template<typename T>
-	void write(T& value);
+	void write(const T& value);
 	void newline();
 
 private:

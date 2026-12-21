@@ -58,6 +58,10 @@ void NumericOpASTNode::print_impl(int indent) {
 		case OpType::SUB: std::cerr << '-'; break;
 		case OpType::MUL: std::cerr << '*'; break;
 		case OpType::DIV: std::cerr << '/'; break;
+		case OpType::LESS: std::cerr << '<'; break;
+		case OpType::LESS_OR_EQUAL: std::cerr << "<="; break;
+		case OpType::GREATER: std::cerr << '>'; break;
+		case OpType::GREATER_OR_EQUAL: std::cerr << ">="; break;
 		default:
 			assert(0);
 	}
@@ -121,6 +125,10 @@ OwnPtr<NumericOpASTNode> Parser::parse_numeric_op() {
 		case Token::Type::MINUS: node->op_type = NumericOpASTNode::OpType::SUB; break;
 		case Token::Type::ASTERISK: node->op_type = NumericOpASTNode::OpType::MUL; break;
 		case Token::Type::SLASH: node->op_type = NumericOpASTNode::OpType::DIV; break;
+		case Token::Type::LESS: node->op_type = NumericOpASTNode::OpType::LESS; break;
+		case Token::Type::LESS_OR_EQUAL: node->op_type = NumericOpASTNode::OpType::LESS_OR_EQUAL; break;
+		case Token::Type::GREATER: node->op_type = NumericOpASTNode::OpType::GREATER; break;
+		case Token::Type::GREATER_OR_EQUAL: node->op_type = NumericOpASTNode::OpType::GREATER_OR_EQUAL; break;
 		default:
 			assert(0);
 	}
@@ -225,7 +233,11 @@ OwnPtr<ScopeASTNode> Parser::parse_scope() {
 			case Token::Type::PLUS: 
 			case Token::Type::MINUS:
 			case Token::Type::ASTERISK:
-			case Token::Type::SLASH: {
+			case Token::Type::SLASH:
+			case Token::Type::LESS:
+			case Token::Type::LESS_OR_EQUAL:
+			case Token::Type::GREATER:
+			case Token::Type::GREATER_OR_EQUAL: {
 				auto node = parse_numeric_op();
 				if(!node)
 					return nullptr;
@@ -279,13 +291,6 @@ OwnPtr<ScopeASTNode> Parser::parse_scope() {
 				if(!node)
 					return nullptr;
 				scope->nodes.push_back(std::move(node));
-				break;
-			}
-			case Token::Type::BUILTIN: {
-				auto node = own_ptr BuiltinFnCallASTNode(tok_.line);
-				node->fn = std::get<BuiltinFnType>(tok_.value);
-				scope->nodes.push_back(std::move(node));
-				next();
 				break;
 			}
 			default:
@@ -372,7 +377,11 @@ OwnPtr<ScopeASTNode> Parser::parse() {
 			case Token::Type::PLUS: 
 			case Token::Type::MINUS:
 			case Token::Type::ASTERISK:
-			case Token::Type::SLASH: {
+			case Token::Type::SLASH:
+			case Token::Type::LESS:
+			case Token::Type::LESS_OR_EQUAL:
+			case Token::Type::GREATER:
+			case Token::Type::GREATER_OR_EQUAL: {
 				auto node = parse_numeric_op();
 				if(!node)
 					return nullptr;
@@ -433,13 +442,6 @@ OwnPtr<ScopeASTNode> Parser::parse() {
 				if(!node)
 					return nullptr;
 				root->nodes.push_back(std::move(node));
-				break;
-			}
-			case Token::Type::BUILTIN: {
-				auto node = own_ptr BuiltinFnCallASTNode(tok_.line);
-				node->fn = std::get<BuiltinFnType>(tok_.value);
-				root->nodes.push_back(std::move(node));
-				next();
 				break;
 			}
 			default:

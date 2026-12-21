@@ -22,11 +22,19 @@ static std::vector<std::string*> collect_functions(ScopeASTNode& root) {
 static void rewrite_node(ScopeASTNode& scope, size_t index, std::vector<std::string*>& functions) {
 	assert(scope.nodes[index]->type == ASTNode::Type::FN_CALL_OR_VAR_LOOKUP);
 	auto& old_node = static_cast<FnCallOrVarLookupASTNode&>(*scope.nodes[index]);
-	auto iter = std::find_if(functions.begin(), functions.end(), [&old_node](auto* val) { return old_node.name == *val; });
-	if(iter == functions.end()) {
-		auto var_lookup_node = own_ptr VarLookupASTNode(old_node.line);
-		var_lookup_node->name = std::move(old_node.name);
-		scope.nodes[index] = std::move(var_lookup_node);
+	auto functions_iter = ranges::find_if(functions, [&old_node](auto* val) { return old_node.name == *val; });
+	if(functions_iter == functions.end()) {
+		auto builtin_iter = ranges::find_if(g_builtin_functions, [&](const auto& val) { return old_node.name == val.first; });
+		if(builtin_iter == g_builtin_functions.end()) {
+			auto var_lookup_node = own_ptr VarLookupASTNode(old_node.line);
+			var_lookup_node->name = std::move(old_node.name);
+			scope.nodes[index] = std::move(var_lookup_node);
+		}
+		else {
+			auto builtin_call_node = own_ptr BuiltinFnCallASTNode(old_node.line);
+			builtin_call_node->fn = builtin_iter->second;
+			scope.nodes[index] = std::move(builtin_call_node);
+		}
 	}
 	else {
 		auto fn_call_node = own_ptr FnCallASTNode(old_node.line);
@@ -77,7 +85,7 @@ static void maybe_add_var_decl_to_scope(ScopeASTNode& scope, std::vector<ScopeIn
 		VarBindASTNode& node) {
 	for(auto info_iter = scope_stack.rbegin(); info_iter != scope_stack.rend(); ++info_iter) {
 		ScopeInfo& info = *info_iter;
-		auto iter = std::find_if(info.begin(), info.end(), [&node](auto* val) { return val->name == node.name; });
+		auto iter = ranges::find_if(info, [&node](auto* val) { return val->name == node.name; });
 		if(iter != info.end()) // Found, so this node is not a declaration
 			return;
 	}

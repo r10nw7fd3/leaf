@@ -87,7 +87,12 @@ struct NumericOpASTNode: public ASTNode {
 		ADD,
 		SUB,
 		MUL,
-		DIV
+		DIV,
+
+		LESS,
+		LESS_OR_EQUAL,
+		GREATER,
+		GREATER_OR_EQUAL
 	};
 
 	OpType op_type;

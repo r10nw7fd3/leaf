@@ -4,15 +4,24 @@
 #pragma once
 
 #include <string_view>
+#include <utility>
+#include <ranges>
+#include <array>
 #include <cassert>
 
 using namespace std::string_view_literals;
+namespace ranges = std::ranges;
+namespace views = std::views;
 
 enum class BuiltinFnType {
 	SWAP,
-	DROP,
-	PRINT_I32
+	DROP
 };
+
+static const std::array<std::pair<const char*, BuiltinFnType>, 2> g_builtin_functions = {{
+	{ "swap", BuiltinFnType::SWAP },
+	{ "drop", BuiltinFnType::DROP }
+}};
 
 static inline std::string_view stringify_builtin_fn_type(BuiltinFnType type) {
 	switch(type) {
@@ -20,8 +29,6 @@ static inline std::string_view stringify_builtin_fn_type(BuiltinFnType type) {
 			return "swap"sv;
 		case BuiltinFnType::DROP:
 			return "drop"sv;
-		case BuiltinFnType::PRINT_I32:
-			return "print_i32"sv;
 		default:
 			assert(0);
 	}
