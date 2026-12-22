@@ -32,7 +32,8 @@ private:
 
 	bool type_check_scope(ScopeASTNode& node, bool scope_is_global = false);
 	bool type_check_fn_call(FnCallASTNode& node);
-	bool type_check_numeric_op(NumericOpASTNode& node);
+	bool type_check_arithmetic_op(ArithmeticOpASTNode& node);
+	bool type_check_comparison_op(ComparisonOpASTNode& node);
 	bool type_check_var_bind(VarBindASTNode& node);
 	bool type_check_var_lookup(VarLookupASTNode& node);
 	bool type_check_if(IfASTNode& node);

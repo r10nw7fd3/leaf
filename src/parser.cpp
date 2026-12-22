@@ -50,14 +50,24 @@ void VarBindASTNode::print_impl(int indent) {
 	std::cerr << "VAR_BIND " << name << std::endl;
 }
 
-void NumericOpASTNode::print_impl(int indent) {
+void ArithmeticOpASTNode::print_impl(int indent) {
 	print_indent(indent);
-	std::cerr << "NUMERIC_OP ";
+	std::cerr << "ARITHMETIC_OP ";
 	switch(op_type) {
 		case OpType::ADD: std::cerr << '+'; break;
 		case OpType::SUB: std::cerr << '-'; break;
 		case OpType::MUL: std::cerr << '*'; break;
 		case OpType::DIV: std::cerr << '/'; break;
+		default:
+			assert(0);
+	}
+	std::cerr << std::endl;
+}
+
+void ComparisonOpASTNode::print_impl(int indent) {
+	print_indent(indent);
+	std::cerr << "COMPARISON_OP ";
+	switch(op_type) {
 		case OpType::LESS: std::cerr << '<'; break;
 		case OpType::LESS_OR_EQUAL: std::cerr << "<="; break;
 		case OpType::GREATER: std::cerr << '>'; break;
@@ -118,17 +128,29 @@ void BuiltinFnCallASTNode::print_impl(int indent) {
 	std::cerr << "BUILTIN_FN_CALL " << stringify_builtin_fn_type(fn) << std::endl;
 }
 
-OwnPtr<NumericOpASTNode> Parser::parse_numeric_op() {
-	auto node = own_ptr NumericOpASTNode(tok_.line);
+OwnPtr<ArithmeticOpASTNode> Parser::parse_arithmetic_op() {
+	auto node = own_ptr ArithmeticOpASTNode(tok_.line);
 	switch(tok_.type) {
-		case Token::Type::PLUS: node->op_type = NumericOpASTNode::OpType::ADD; break;
-		case Token::Type::MINUS: node->op_type = NumericOpASTNode::OpType::SUB; break;
-		case Token::Type::ASTERISK: node->op_type = NumericOpASTNode::OpType::MUL; break;
-		case Token::Type::SLASH: node->op_type = NumericOpASTNode::OpType::DIV; break;
-		case Token::Type::LESS: node->op_type = NumericOpASTNode::OpType::LESS; break;
-		case Token::Type::LESS_OR_EQUAL: node->op_type = NumericOpASTNode::OpType::LESS_OR_EQUAL; break;
-		case Token::Type::GREATER: node->op_type = NumericOpASTNode::OpType::GREATER; break;
-		case Token::Type::GREATER_OR_EQUAL: node->op_type = NumericOpASTNode::OpType::GREATER_OR_EQUAL; break;
+		case Token::Type::PLUS: node->op_type = ArithmeticOpASTNode::OpType::ADD; break;
+		case Token::Type::MINUS: node->op_type = ArithmeticOpASTNode::OpType::SUB; break;
+		case Token::Type::ASTERISK: node->op_type = ArithmeticOpASTNode::OpType::MUL; break;
+		case Token::Type::SLASH: node->op_type = ArithmeticOpASTNode::OpType::DIV; break;
+		default:
+			assert(0);
+	}
+	next();
+	return node;
+}
+
+OwnPtr<ComparisonOpASTNode> Parser::parse_comparison_op() {
+	auto node = own_ptr ComparisonOpASTNode(tok_.line);
+	switch(tok_.type) {
+		case Token::Type::LESS: node->op_type = ComparisonOpASTNode::OpType::LESS; break;
+		case Token::Type::LESS_OR_EQUAL: node->op_type = ComparisonOpASTNode::OpType::LESS_OR_EQUAL; break;
+		case Token::Type::GREATER: node->op_type = ComparisonOpASTNode::OpType::GREATER; break;
+		case Token::Type::GREATER_OR_EQUAL: node->op_type = ComparisonOpASTNode::OpType::GREATER_OR_EQUAL; break;
+		case Token::Type::EQUAL: node->op_type = ComparisonOpASTNode::OpType::EQUAL; break;
+		case Token::Type::NOT_EQUAL: node->op_type = ComparisonOpASTNode::OpType::NOT_EQUAL; break;
 		default:
 			assert(0);
 	}
@@ -233,12 +255,20 @@ OwnPtr<ScopeASTNode> Parser::parse_scope() {
 			case Token::Type::PLUS: 
 			case Token::Type::MINUS:
 			case Token::Type::ASTERISK:
-			case Token::Type::SLASH:
+			case Token::Type::SLASH: {
+				auto node = parse_arithmetic_op();
+				if(!node)
+					return nullptr;
+				scope->nodes.push_back(std::move(node));
+				break;
+			}
 			case Token::Type::LESS:
 			case Token::Type::LESS_OR_EQUAL:
 			case Token::Type::GREATER:
-			case Token::Type::GREATER_OR_EQUAL: {
-				auto node = parse_numeric_op();
+			case Token::Type::GREATER_OR_EQUAL:
+			case Token::Type::EQUAL:
+			case Token::Type::NOT_EQUAL: {
+				auto node = parse_comparison_op();
 				if(!node)
 					return nullptr;
 				scope->nodes.push_back(std::move(node));
@@ -377,12 +407,20 @@ OwnPtr<ScopeASTNode> Parser::parse() {
 			case Token::Type::PLUS: 
 			case Token::Type::MINUS:
 			case Token::Type::ASTERISK:
-			case Token::Type::SLASH:
+			case Token::Type::SLASH: {
+				auto node = parse_arithmetic_op();
+				if(!node)
+					return nullptr;
+				root->nodes.push_back(std::move(node));
+				break;
+			}
 			case Token::Type::LESS:
 			case Token::Type::LESS_OR_EQUAL:
 			case Token::Type::GREATER:
-			case Token::Type::GREATER_OR_EQUAL: {
-				auto node = parse_numeric_op();
+			case Token::Type::GREATER_OR_EQUAL:
+			case Token::Type::EQUAL:
+			case Token::Type::NOT_EQUAL: {
+				auto node = parse_comparison_op();
 				if(!node)
 					return nullptr;
 				root->nodes.push_back(std::move(node));

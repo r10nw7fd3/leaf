@@ -27,6 +27,8 @@ void Token::print() {
 		case Type::LESS_OR_EQUAL:
 		case Type::GREATER:
 		case Type::GREATER_OR_EQUAL:
+		case Type::EQUAL:
+		case Type::NOT_EQUAL:
 			std::cerr << stringify_token_type(type) << std::endl;
 			break;
 		case Type::NUMBER:
@@ -124,6 +126,10 @@ again:
 
 	if(ch() == '=') {
 		chop();
+		if(!eof() && ch() == '=') {
+			chop();
+			return Token { line_, Token::Type::EQUAL };
+		}
 		return Token { line_, Token::Type::EQ_SIGN };
 	}
 
@@ -148,6 +154,14 @@ again:
 			return Token { line_, Token::Type::GREATER_OR_EQUAL };
 		}
 		return Token { line_, Token::Type::GREATER };
+	}
+
+	if(ch() == '!') {
+		if(code_.size() > 1 && code_[1] == '=') {
+			chop();
+			chop();
+			return Token { line_, Token::Type::NOT_EQUAL };
+		}
 	}
 
 	if(isdigit(ch())) {

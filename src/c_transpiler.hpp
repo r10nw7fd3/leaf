@@ -21,7 +21,8 @@ private:
 	void print_prologue();
 	void print_builtin_functions();
 	void print_value_access(const char* var_name, const DataType& type);
-	void print_numeric_op(NumericOpASTNode& node);
+	void print_arithmetic_op(ArithmeticOpASTNode& node);
+	void print_comparison_op(ComparisonOpASTNode& node);
 	void print_number(NumberASTNode& node);
 	void print_fn_call(FnCallASTNode& node);
 	void print_var_bind(VarBindASTNode& node);

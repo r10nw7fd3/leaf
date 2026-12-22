@@ -2,7 +2,7 @@ fn PrintI32: i32 -> @external {}
 
 1 = a
 0 = b
-while { a 200 < as u32 } {
+while { a 200 < } {
 	a PrintI32
 	a b +
 	a = b

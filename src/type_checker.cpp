@@ -76,10 +76,10 @@ bool TypeChecker::type_check_fn_call(FnCallASTNode& node) {
 	return false;
 }
 
-bool TypeChecker::type_check_numeric_op(NumericOpASTNode& node) {
+bool TypeChecker::type_check_arithmetic_op(ArithmeticOpASTNode& node) {
 	if(type_stack_.size() < 2) {
 		err(node.line);
-		std::cerr << "Stack underflow when executing numeric op" << std::endl;
+		std::cerr << "Stack underflow when executing arithmetic operator" << std::endl;
 		return true;
 	}
 
@@ -90,18 +90,48 @@ bool TypeChecker::type_check_numeric_op(NumericOpASTNode& node) {
 
 	if(*type1 != *type2) {
 		err(node.line);
-		std::cerr << "Arguments have different types when executing numeric op" << std::endl;
+		std::cerr << "Arguments have different types when executing arithmetic operator" << std::endl;
 		return true;
 	}
 
 	if(!type1->is_integer()) {
 		err(node.line);
-		std::cerr << "Numeric op excepts numeric types" << std::endl;
+		std::cerr << "Arithmetic operators except integer types" << std::endl;
 		return true;
 	}
 
-	node.operands_type = type1; // TODO: Comparison operations should result in a u32
+	node.operands_type = type1;
 	type_stack_.push_back(std::move(type1));
+
+	return false;
+}
+
+bool TypeChecker::type_check_comparison_op(ComparisonOpASTNode& node) {
+	if(type_stack_.size() < 2) {
+		err(node.line);
+		std::cerr << "Stack underflow when executing comparison operator" << std::endl;
+		return true;
+	}
+
+	RefPtr<DataType> type1 = std::move(type_stack_.back());
+	type_stack_.pop_back();
+	RefPtr<DataType> type2 = std::move(type_stack_.back());
+	type_stack_.pop_back();
+
+	if(*type1 != *type2) {
+		err(node.line);
+		std::cerr << "Arguments have different types when executing comparison operator" << std::endl;
+		return true;
+	}
+
+	if(!type1->is_integer()) {
+		err(node.line);
+		std::cerr << "Comparison operators except integer types" << std::endl;
+		return true;
+	}
+
+	node.operands_type = std::move(type1);
+	type_stack_.push_back(own_ptr DataType { DataTypeKind::U32, nullptr });
 
 	return false;
 }
@@ -283,8 +313,10 @@ bool TypeChecker::type_check(ASTNode& node) {
 			break;
 		case ASTNode::Type::FN_CALL:
 			return type_check_fn_call(static_cast<FnCallASTNode&>(node));
-		case ASTNode::Type::NUMERIC_OP:
-			return type_check_numeric_op(static_cast<NumericOpASTNode&>(node));
+		case ASTNode::Type::ARITHMETIC_OP:
+			return type_check_arithmetic_op(static_cast<ArithmeticOpASTNode&>(node));
+		case ASTNode::Type::COMPARISON_OP:
+			return type_check_comparison_op(static_cast<ComparisonOpASTNode&>(node));
 		case ASTNode::Type::VAR_BIND:
 			return type_check_var_bind(static_cast<VarBindASTNode&>(node));
 		case ASTNode::Type::VAR_LOOKUP:

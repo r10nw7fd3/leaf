@@ -14,7 +14,8 @@
 #define FOR_EACH_AST_NODE \
 	AST_NODE_ENUMERATOR(SCOPE, Scope) \
 	AST_NODE_ENUMERATOR(FN_DECL, FnDecl) \
-	AST_NODE_ENUMERATOR(NUMERIC_OP, NumericOp) \
+	AST_NODE_ENUMERATOR(ARITHMETIC_OP, ArithmeticOp) \
+	AST_NODE_ENUMERATOR(COMPARISON_OP, ComparisonOp) \
 	AST_NODE_ENUMERATOR(NUMBER, Number) \
 	AST_NODE_ENUMERATOR(FN_CALL, FnCall) \
 	AST_NODE_ENUMERATOR(VAR_BIND, VarBind) \
@@ -77,9 +78,9 @@ struct FnDeclASTNode: public ASTNode {
 	OwnPtr<ScopeASTNode> body;
 };
 
-struct NumericOpASTNode: public ASTNode {
-	NumericOpASTNode(int line)
-		: ASTNode(Type::NUMERIC_OP, line) {}
+struct ArithmeticOpASTNode: public ASTNode {
+	ArithmeticOpASTNode(int line)
+		: ASTNode(Type::ARITHMETIC_OP, line) {}
 
 	virtual void print_impl(int indent) override;
 
@@ -87,12 +88,28 @@ struct NumericOpASTNode: public ASTNode {
 		ADD,
 		SUB,
 		MUL,
-		DIV,
+		DIV
+	};
 
+	OpType op_type;
+
+	// Attributed by TypeChecker
+	std::optional<RefPtr<DataType>> operands_type;
+};
+
+struct ComparisonOpASTNode: public ASTNode {
+	ComparisonOpASTNode(int line)
+		: ASTNode(Type::COMPARISON_OP, line) {}
+
+	virtual void print_impl(int indent) override;
+
+	enum class OpType {
 		LESS,
 		LESS_OR_EQUAL,
 		GREATER,
-		GREATER_OR_EQUAL
+		GREATER_OR_EQUAL,
+		EQUAL,
+		NOT_EQUAL
 	};
 
 	OpType op_type;
@@ -218,7 +235,8 @@ public:
 
 private:
 	OwnPtr<VarBindASTNode> parse_var_bind();
-	OwnPtr<NumericOpASTNode> parse_numeric_op();
+	OwnPtr<ArithmeticOpASTNode> parse_arithmetic_op();
+	OwnPtr<ComparisonOpASTNode> parse_comparison_op();
 	OwnPtr<NumberASTNode> parse_number();
 	OwnPtr<ScopeASTNode> parse_scope();
 	OwnPtr<FnDeclASTNode> parse_fn_decl();

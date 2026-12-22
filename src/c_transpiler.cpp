@@ -79,21 +79,36 @@ void CTranspiler::print_value_access(const char* var_name, const DataType& type)
 	}
 }
 
-void CTranspiler::print_numeric_op(NumericOpASTNode& node) {
+void CTranspiler::print_arithmetic_op(ArithmeticOpASTNode& node) {
 	write("op1 = pop(); op2 = pop();");
 	newline();
 	print_value_access("op1", *node.operands_type.value());
 	write(" = ");
 	print_value_access("op2", *node.operands_type.value());
 	switch(node.op_type) {
-		case NumericOpASTNode::OpType::ADD: write(" + "); break;
-		case NumericOpASTNode::OpType::SUB: write(" - "); break;
-		case NumericOpASTNode::OpType::MUL: write(" * "); break;
-		case NumericOpASTNode::OpType::DIV: write(" / "); break;
-		case NumericOpASTNode::OpType::LESS: write(" < "); break;
-		case NumericOpASTNode::OpType::LESS_OR_EQUAL: write(" <= "); break;
-		case NumericOpASTNode::OpType::GREATER: write(" > "); break;
-		case NumericOpASTNode::OpType::GREATER_OR_EQUAL: write(" >= "); break;
+		case ArithmeticOpASTNode::OpType::ADD: write(" + "); break;
+		case ArithmeticOpASTNode::OpType::SUB: write(" - "); break;
+		case ArithmeticOpASTNode::OpType::MUL: write(" * "); break;
+		case ArithmeticOpASTNode::OpType::DIV: write(" / "); break;
+		default: assert(0);
+	}
+	print_value_access("op1", *node.operands_type.value());
+	write("; push(op1);");
+	newline();
+}
+
+void CTranspiler::print_comparison_op(ComparisonOpASTNode& node) {
+	write("op1 = pop(); op2 = pop();");
+	newline();
+	write("op1.as_u32 = ");
+	print_value_access("op2", *node.operands_type.value());
+	switch(node.op_type) {
+		case ComparisonOpASTNode::OpType::LESS: write(" < "); break;
+		case ComparisonOpASTNode::OpType::LESS_OR_EQUAL: write(" <= "); break;
+		case ComparisonOpASTNode::OpType::GREATER: write(" > "); break;
+		case ComparisonOpASTNode::OpType::GREATER_OR_EQUAL: write(" >= "); break;
+		case ComparisonOpASTNode::OpType::EQUAL: write(" == "); break;
+		case ComparisonOpASTNode::OpType::NOT_EQUAL: write(" != "); break;
 		default: assert(0);
 	}
 	print_value_access("op1", *node.operands_type.value());
@@ -192,8 +207,11 @@ void CTranspiler::print_scope(ScopeASTNode& scope, bool print_var_decls) {
 		print_scope_var_decls(scope);
 	for(auto& node : scope.nodes) {
 		switch(node->type) {
-			case ASTNode::Type::NUMERIC_OP:
-				print_numeric_op(static_cast<NumericOpASTNode&>(*node));
+			case ASTNode::Type::ARITHMETIC_OP:
+				print_arithmetic_op(static_cast<ArithmeticOpASTNode&>(*node));
+				break;
+			case ASTNode::Type::COMPARISON_OP:
+				print_comparison_op(static_cast<ComparisonOpASTNode&>(*node));
 				break;
 			case ASTNode::Type::NUMBER:
 				print_number(static_cast<NumberASTNode&>(*node));
