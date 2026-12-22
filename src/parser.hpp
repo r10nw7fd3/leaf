@@ -43,6 +43,8 @@ FOR_EACH_AST_NODE
 
 	void print(int indent = 0);
 	virtual void print_impl(int indent) = 0;
+
+	virtual ~ASTNode() {}
 };
 
 struct VarBindASTNode;
