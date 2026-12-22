@@ -13,7 +13,7 @@
 #include "misc_semantics.hpp"
 
 static void usage() {
-	std::cerr << "Usage: leaf [ -tokens | -ast | -print-c | -out [filename] | -dont-cc | -with-c [filename] ] <input>" << std::endl;
+	std::cerr << "Usage: leaf [ -tokens | -ast | -print-c | -out <filename> | -dont-cc | -with-c <filename> | -cc <command> | -cc-arg <arg> ] <input>" << std::endl;
 }
 
 static int run_command(const char* command, char* argv[]) {
@@ -25,8 +25,10 @@ static int run_command(const char* command, char* argv[]) {
 	pid_t pid = fork();
 	if(pid < 0)
 		return 1;
-	else if(pid == 0)
+	else if(pid == 0) {
 		execvp(command, argv);
+		exit(1);
+	}
 	else {
 		int code;
 		wait(&code);
@@ -36,11 +38,16 @@ static int run_command(const char* command, char* argv[]) {
 	return 1;
 }
 
-static int call_cc(const char* c_filename, const char* output_filename, const std::vector<const char*>& additional_c_sources) {
-	std::vector<const char*> argv = { "gcc", "-Wall", "-Wextra", "-Wno-unused-variable", "-Wno-unused-function", "-std=c99", "-O2", "-o", output_filename, c_filename };
+static int call_cc(const char* c_filename, const char* output_filename,
+		const std::vector<const char*>& additional_c_sources, const char* compiler,
+		const std::vector<const char*>& additional_compiler_args) {
+
+	std::vector<const char*> argv = { compiler, "-Wall", "-Wextra", "-Wno-unused-variable",
+		"-Wno-unused-function", "-std=c99", "-O2", "-o", output_filename, c_filename };
 	argv.insert(argv.end(), additional_c_sources.begin(), additional_c_sources.end());
+	argv.insert(argv.end(), additional_compiler_args.begin(), additional_compiler_args.end());
 	argv.push_back(nullptr);
-	return run_command("gcc", const_cast<char**>(argv.data()));
+	return run_command(compiler, const_cast<char**>(argv.data()));
 }
 
 int main(int argc, char** argv) {
@@ -57,6 +64,8 @@ int main(int argc, char** argv) {
 	bool print_c = false;
 	bool dont_cc = false;
 	std::vector<const char*> additional_c_sources;
+	const char* compiler = "gcc";
+	std::vector<const char*> additional_compiler_args;
 
 	for(int i = 1; i < argc; ++i) {
 		if(!strcmp(argv[i], "-tokens"))
@@ -71,6 +80,10 @@ int main(int argc, char** argv) {
 			output_filename = argv[++i];
 		else if(!strcmp(argv[i], "-with-c") && i + 1 < argc)
 			additional_c_sources.push_back(argv[++i]);
+		else if(!strcmp(argv[i], "-cc") && i + 1 < argc)
+			compiler = argv[++i];
+		else if(!strcmp(argv[i], "-cc-arg") && i + 1 < argc)
+			additional_compiler_args.push_back(argv[++i]);
 
 		else if(!input_filename_is_set) {
 			input_filename_is_set = true;
@@ -136,7 +149,8 @@ int main(int argc, char** argv) {
 	if(!dont_cc) {
 		std::cerr << "Calling c compiler" << std::endl;
 
-		if(call_cc(c_source_filename.c_str(), output_filename, additional_c_sources)) {
+		if(call_cc(c_source_filename.c_str(), output_filename, additional_c_sources,
+				 compiler, additional_compiler_args)) {
 			std::cerr << "Failed to compile c source" << std::endl;
 			return 1;
 		}
