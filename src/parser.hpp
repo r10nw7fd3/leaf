@@ -25,7 +25,8 @@
 	AST_NODE_ENUMERATOR(ELSE, Else) \
 	AST_NODE_ENUMERATOR(WHILE, While) \
 	AST_NODE_ENUMERATOR(CAST, Cast) \
-	AST_NODE_ENUMERATOR(BUILTIN_FN_CALL, BuiltinFnCall)
+	AST_NODE_ENUMERATOR(BUILTIN_FN_CALL, BuiltinFnCall) \
+	AST_NODE_ENUMERATOR(VAR_DECLARATION, VarDeclaration)
 
 // Strictly speaking some of these nodes do not directly represent the syntax
 struct ASTNode {
@@ -47,7 +48,16 @@ FOR_EACH_AST_NODE
 	virtual ~ASTNode() {}
 };
 
-struct VarAssignmentASTNode;
+struct VarDeclOrDefASTNode: public ASTNode {
+	using ASTNode::ASTNode;
+
+	std::string name;
+
+	// Attributed by either TypeChecker for var assignments,
+	// or directly in the parser for var declarations
+	std::optional<RefPtr<DataType>> data_type;
+};
+
 struct ScopeASTNode: public ASTNode {
 	ScopeASTNode(int line)
 		: ASTNode(Type::SCOPE, line) {}
@@ -57,7 +67,7 @@ struct ScopeASTNode: public ASTNode {
 	std::vector<OwnPtr<ASTNode>> nodes;
 
 	// Attributed in misc_semantics
-	std::unordered_map<std::string_view, VarAssignmentASTNode&> var_decls;
+	std::unordered_map<std::string_view, VarDeclOrDefASTNode&> var_decls;
 };
 
 struct FnDeclASTNode: public ASTNode {
@@ -138,16 +148,11 @@ struct FnCallASTNode: public ASTNode {
 	std::string name;
 };
 
-struct VarAssignmentASTNode: public ASTNode {
+struct VarAssignmentASTNode: public VarDeclOrDefASTNode {
 	VarAssignmentASTNode(int line)
-		: ASTNode(Type::VAR_ASSIGNMENT, line) {}
+		: VarDeclOrDefASTNode(Type::VAR_ASSIGNMENT, line) {}
 
 	virtual void print_impl(int indent) override;
-
-	std::string name;
-
-	// Attributed by TypeChecker
-	std::optional<RefPtr<DataType>> data_type;
 };
 
 struct FnCallOrVarLookupASTNode: public ASTNode {
@@ -228,6 +233,13 @@ struct BuiltinFnCallASTNode: public ASTNode {
 	std::optional<RefPtr<DataType>> source_type;
 };
 
+struct VarDeclarationASTNode: public VarDeclOrDefASTNode {
+	VarDeclarationASTNode(int line)
+		: VarDeclOrDefASTNode(Type::VAR_DECLARATION, line) {}
+
+	virtual void print_impl(int indent) override;
+};
+
 class Parser {
 public:
 	Parser(std::string_view code, std::string_view filename, bool print_tokens)
@@ -246,6 +258,7 @@ private:
 	OwnPtr<ElseASTNode> parse_else();
 	OwnPtr<WhileASTNode> parse_while();
 	OwnPtr<CastASTNode> parse_as();
+	OwnPtr<VarDeclarationASTNode> parse_declare();
 
 	inline void next() {
 		tok_ = lexer_.next();

@@ -4,6 +4,7 @@
 #pragma once
 
 struct ASTNode;
+struct VarDeclOrDefASTNode;
 struct ScopeASTNode;
 struct FnDeclASTNode;
 struct FnCallASTNode;
@@ -17,3 +18,4 @@ struct WhileASTNode;
 struct CastASTNode;
 struct BuiltinFnCallASTNode;
 struct NumberASTNode;
+struct VarDeclarationASTNode;

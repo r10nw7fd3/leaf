@@ -129,13 +129,13 @@ int main(int argc, char** argv) {
 	rewrite_fn_call_or_var_lookup_nodes(*ast);
 	if(!check_ifs_before_elses(*ast, input_filename))
 		return 1;
+	attribute_scope_nodes_with_var_decls(*ast);
 
 	if(print_ast)
 		ast->print();
 
 	std::cerr << "Checking types" << std::endl;
 
-	attribute_scope_nodes_with_var_decls(*ast);
 	TypeChecker type_checker(ast, input_filename);
 	bool fail = type_checker.type_check();
 	if(fail)

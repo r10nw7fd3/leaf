@@ -17,7 +17,7 @@ public:
 	bool type_check();
 
 private:
-	using ScopeInfo = std::vector<VarAssignmentASTNode*>;
+	using ScopeInfo = std::vector<VarDeclOrDefASTNode*>;
 
 	RefPtr<ScopeASTNode> root_;
 	std::vector<RefPtr<DataType>> type_stack_;
@@ -26,6 +26,7 @@ private:
 	std::string_view filename_;
 
 	void err(int line);
+	void note(int line);
 
 	void collect_functions();
 	bool type_check(ASTNode& node);
@@ -41,6 +42,7 @@ private:
 	bool type_check_while(WhileASTNode& node);
 	bool type_check_cast(CastASTNode& node);
 	bool type_check_builtin_fn_call(BuiltinFnCallASTNode& node);
+	bool type_check_var_declaration(VarDeclarationASTNode& node);
 
 	bool type_check_function(FnDeclASTNode& node);
 	bool type_check_functions();

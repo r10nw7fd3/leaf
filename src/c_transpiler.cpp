@@ -242,6 +242,10 @@ void CTranspiler::print_scope(ScopeASTNode& scope, bool print_var_decls) {
 			case ASTNode::Type::BUILTIN_FN_CALL:
 				print_builtin_fn_call(static_cast<BuiltinFnCallASTNode&>(*node));
 				break;
+			case ASTNode::Type::VAR_DECLARATION:
+				// Var dels are printed by print_scope(),
+				// so don't need to do anything here
+				break;
 			default:
 				node->print();
 				assert(0);

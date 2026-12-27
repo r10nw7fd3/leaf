@@ -145,6 +145,23 @@ bool TypeChecker::type_check_var_assignment(VarAssignmentASTNode& node) {
 
 	if(!node.data_type.has_value()) {
 		node.data_type = type_stack_.back();
+
+		for(auto info_iter = scope_stack_.rbegin(); info_iter != scope_stack_.rend(); ++info_iter) {
+			ScopeInfo& info = *info_iter;
+			auto iter = ranges::find_if(info, [&node](auto* val) { return val->name == node.name; });
+			if(iter != info.end()) { // There already is a declaration or a definiton
+				DataType& variable_type = *(*iter)->data_type.value();
+				if(variable_type != **node.data_type) {
+					err(node.line);
+					std::cerr << "Cannot assign value of type " << type_stack_.back()->stringify()
+						<< " to variable " << node.name << " of type " << variable_type.stringify() << std::endl;
+					note((*iter)->line);
+					std::cerr << "Declaration of " << node.name << " is here" << std::endl;
+					return true;
+				}
+			}
+		}
+
 		scope_stack_.back().push_back(&node);
 	}
 	else {
@@ -294,6 +311,26 @@ bool TypeChecker::type_check_builtin_fn_call(BuiltinFnCallASTNode& node) {
 	return false;
 }
 
+bool TypeChecker::type_check_var_declaration(VarDeclarationASTNode& node) {
+	assert(node.data_type);
+
+	for(auto info_iter = scope_stack_.rbegin(); info_iter != scope_stack_.rend(); ++info_iter) {
+		ScopeInfo& info = *info_iter;
+		auto iter = ranges::find_if(info, [&node](auto* val) { return val->name == node.name; });
+		if(iter != info.end()) {
+			err(node.line);
+			std::cerr << "Redeclaration of variable " << node.name << std::endl;
+			note((*iter)->line);
+			std::cerr << "Previous declaration is here" << std::endl;
+			return true;
+		}
+	}
+	
+	scope_stack_.back().push_back(&node);
+
+	return false;
+}
+
 bool TypeChecker::type_check_functions() {
 	for(auto& [k, v] : functions_) {
 		type_stack_ = {};
@@ -333,6 +370,8 @@ bool TypeChecker::type_check(ASTNode& node) {
 			return type_check_cast(static_cast<CastASTNode&>(node));
 		case ASTNode::Type::BUILTIN_FN_CALL:
 			return type_check_builtin_fn_call(static_cast<BuiltinFnCallASTNode&>(node));
+		case ASTNode::Type::VAR_DECLARATION:
+			return type_check_var_declaration(static_cast<VarDeclarationASTNode&>(node));
 		default:
 			err(node.line);
 			std::cerr << "Could not type check node " << std::endl;
@@ -348,4 +387,8 @@ bool TypeChecker::type_check() {
 
 void TypeChecker::err(int line) {
 	std::cerr << filename_ << ':' << line << ": Error: ";
+}
+
+void TypeChecker::note(int line) {
+	std::cerr << filename_ << ":" << line << ": Note: ";
 }

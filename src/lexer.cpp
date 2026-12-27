@@ -29,6 +29,7 @@ void Token::print() {
 		case Type::GREATER_OR_EQUAL:
 		case Type::EQUAL:
 		case Type::NOT_EQUAL:
+		case Type::DECLARE:
 			std::cerr << stringify_token_type(type) << std::endl;
 			break;
 		case Type::NUMBER:
@@ -50,7 +51,8 @@ static const std::pair<const char*, Token::Type> g_keywords[] = {
 	{ "if", Token::Type::IF },
 	{ "else", Token::Type::ELSE },
 	{ "while", Token::Type::WHILE },
-	{ "as", Token::Type::AS }
+	{ "as", Token::Type::AS },
+	{ "declare", Token::Type::DECLARE }
 };
 
 static const std::pair<const char*, DataTypeKind> g_types[] = {

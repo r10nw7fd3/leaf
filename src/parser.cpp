@@ -22,7 +22,17 @@ FOR_EACH_AST_NODE
 
 void ScopeASTNode::print_impl(int indent) {
 	print_indent(indent);
-	std::cerr << "SCOPE" << std::endl;
+	std::cerr << "SCOPE";
+	if(var_decls.size()) {
+		std::cerr << " decls: ";
+		for(auto& [name, decl_node] : var_decls) {
+			std::cerr << (decl_node.data_type.has_value()
+					? decl_node.data_type.value()->stringify()
+					: "(uninferred)") <<
+				" " << name << ", ";
+		}
+	}
+	std::cerr << std::endl;
 	for(auto& node : nodes)
 		node->print(indent + 1);
 }
@@ -126,6 +136,12 @@ void CastASTNode::print_impl(int indent) {
 void BuiltinFnCallASTNode::print_impl(int indent) {
 	print_indent(indent);
 	std::cerr << "BUILTIN_FN_CALL " << stringify_builtin_fn_type(fn) << std::endl;
+}
+
+void VarDeclarationASTNode::print_impl(int indent) {
+	print_indent(indent);
+	std::cerr << "VAR_DECLARATION " << data_type.value()->stringify()
+		<< " " << name << std::endl;
 }
 
 OwnPtr<ArithmeticOpASTNode> Parser::parse_arithmetic_op() {
@@ -248,6 +264,29 @@ OwnPtr<CastASTNode> Parser::parse_as() {
 	return node;
 }
 
+OwnPtr<VarDeclarationASTNode> Parser::parse_declare() {
+	int line = tok_.line;
+	if(expect_next(Token::Type::DECLARE))
+		return nullptr;
+
+	if(expect(Token::Type::DATA_TYPE))
+		return nullptr;
+
+	auto node = own_ptr VarDeclarationASTNode(line);
+	node->data_type = std::move(std::get<OwnPtr<DataType>>(tok_.value));
+
+	next();
+
+	if(expect(Token::Type::IDENTIFIER))
+		return nullptr;
+
+	node->name = std::move(std::get<std::string>(tok_.value));
+
+	next();
+
+	return node;
+}
+
 OwnPtr<ScopeASTNode> Parser::parse_scope() {
 	auto scope = own_ptr ScopeASTNode(tok_.line);
 	while(tok_.type != Token::Type::CCURLY) {
@@ -318,6 +357,13 @@ OwnPtr<ScopeASTNode> Parser::parse_scope() {
 			}
 			case Token::Type::AS: {
 				auto node = parse_as();
+				if(!node)
+					return nullptr;
+				scope->nodes.push_back(std::move(node));
+				break;
+			}
+			case Token::Type::DECLARE: {
+				auto node = parse_declare();
 				if(!node)
 					return nullptr;
 				scope->nodes.push_back(std::move(node));
@@ -477,6 +523,13 @@ OwnPtr<ScopeASTNode> Parser::parse() {
 			}
 			case Token::Type::AS: {
 				auto node = parse_as();
+				if(!node)
+					return nullptr;
+				root->nodes.push_back(std::move(node));
+				break;
+			}
+			case Token::Type::DECLARE: {
+				auto node = parse_declare();
 				if(!node)
 					return nullptr;
 				root->nodes.push_back(std::move(node));
