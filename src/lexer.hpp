@@ -24,7 +24,6 @@
 		TOKEN_TYPE_ENUMERATOR(SLASH) \
 		TOKEN_TYPE_ENUMERATOR(ARROW) \
 		TOKEN_TYPE_ENUMERATOR(EQ_SIGN) \
-		TOKEN_TYPE_ENUMERATOR(DATA_TYPE) \
 		TOKEN_TYPE_ENUMERATOR(IF) \
 		TOKEN_TYPE_ENUMERATOR(ELSE) \
 		TOKEN_TYPE_ENUMERATOR(WHILE) \
@@ -48,7 +47,7 @@ FOR_EACH_TOKEN_TYPE
 	int line;
 	Type type;
 	std::variant<std::monostate, std::string,
-		long long, OwnPtr<DataType>, BuiltinFnType> value {};
+		long long, BuiltinFnType> value {};
 
 	void print();
 };

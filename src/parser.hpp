@@ -248,6 +248,7 @@ public:
 	OwnPtr<ScopeASTNode> parse();
 
 private:
+	OwnPtr<DataType> parse_data_type();
 	OwnPtr<VarAssignmentASTNode> parse_var_assignment();
 	OwnPtr<ArithmeticOpASTNode> parse_arithmetic_op();
 	OwnPtr<ComparisonOpASTNode> parse_comparison_op();

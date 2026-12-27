@@ -144,6 +144,24 @@ void VarDeclarationASTNode::print_impl(int indent) {
 		<< " " << name << std::endl;
 }
 
+OwnPtr<DataType> Parser::parse_data_type() {
+	if(expect(Token::Type::IDENTIFIER))
+		return nullptr;
+
+	std::string identifier = std::move(std::get<std::string>(tok_.value));
+
+	auto iter = ranges::find_if(g_builtin_data_types, [&](auto& val) { return identifier == val.first; });
+	if(iter == g_builtin_data_types.end()) {
+		err();
+		std::cerr << "Unknown type: " << identifier << std::endl;
+		return nullptr;
+	}
+
+	next();
+
+	return own_ptr DataType { iter->second, nullptr };
+}
+
 OwnPtr<ArithmeticOpASTNode> Parser::parse_arithmetic_op() {
 	auto node = own_ptr ArithmeticOpASTNode(tok_.line);
 	switch(tok_.type) {
@@ -253,13 +271,8 @@ OwnPtr<CastASTNode> Parser::parse_as() {
 	if(expect_next(Token::Type::AS))
 		return nullptr;
 
-	if(expect(Token::Type::DATA_TYPE))
-		return nullptr;
-
 	auto node = own_ptr CastASTNode(as_line);
-	node->data_type = std::move(std::get<OwnPtr<DataType>>(tok_.value));
-
-	next();
+	node->data_type = std::move(parse_data_type());
 
 	return node;
 }
@@ -269,13 +282,8 @@ OwnPtr<VarDeclarationASTNode> Parser::parse_declare() {
 	if(expect_next(Token::Type::DECLARE))
 		return nullptr;
 
-	if(expect(Token::Type::DATA_TYPE))
-		return nullptr;
-
 	auto node = own_ptr VarDeclarationASTNode(line);
-	node->data_type = std::move(std::get<OwnPtr<DataType>>(tok_.value));
-
-	next();
+	node->data_type = std::move(parse_data_type());
 
 	if(expect(Token::Type::IDENTIFIER))
 		return nullptr;
@@ -397,18 +405,14 @@ OwnPtr<FnDeclASTNode> Parser::parse_fn_decl() {
 		return nullptr;
 	
 
-	while(tok_.type == Token::Type::DATA_TYPE) {
-		fn_decl->arg_types.push_back(std::move(std::get<OwnPtr<DataType>>(tok_.value)));
-		next();
-	}
+	while(tok_.type == Token::Type::IDENTIFIER)
+		fn_decl->arg_types.push_back(std::move(parse_data_type()));
 
 	if(expect_next(Token::Type::ARROW))
 		return nullptr;
 
-	while(tok_.type == Token::Type::DATA_TYPE) {
-		fn_decl->ret_types.push_back(std::move(std::get<OwnPtr<DataType>>(tok_.value)));
-		next();
-	}
+	while(tok_.type == Token::Type::IDENTIFIER)
+		fn_decl->ret_types.push_back(std::move(parse_data_type()));
 
 	if(tok_.type == Token::Type::AT_SIGN) {
 		next();

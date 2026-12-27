@@ -4,6 +4,7 @@
 #pragma once
 
 #include <string_view>
+#include <array>
 #include <cassert>
 #include "ptrs.hpp"
 
@@ -66,3 +67,11 @@ struct DataType {
 	}
 };
 
+static const std::array<std::pair<const char*, DataTypeKind>, 6> g_builtin_data_types = {{
+	{ "i32", DataTypeKind::I32 },
+	{ "u32", DataTypeKind::U32 },
+	{ "i16", DataTypeKind::I16 },
+	{ "u16", DataTypeKind::U16 },
+	{ "i64", DataTypeKind::I64 },
+	{ "u64", DataTypeKind::U64 }
+}};

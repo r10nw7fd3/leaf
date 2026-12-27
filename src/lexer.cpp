@@ -38,9 +38,6 @@ void Token::print() {
 		case Type::IDENTIFIER:
 			std::cerr << "IDENTIFIER " << std::get<std::string>(value) << std::endl;
 			break;
-		case Type::DATA_TYPE:
-			std::cerr << "DATA_TYPE " << std::get<OwnPtr<DataType>>(value)->stringify() << std::endl;
-			break;
 		default:
 			assert(0);
 	}
@@ -53,15 +50,6 @@ static const std::pair<const char*, Token::Type> g_keywords[] = {
 	{ "while", Token::Type::WHILE },
 	{ "as", Token::Type::AS },
 	{ "declare", Token::Type::DECLARE }
-};
-
-static const std::pair<const char*, DataTypeKind> g_types[] = {
-	{ "i32", DataTypeKind::I32 },
-	{ "u32", DataTypeKind::U32 },
-	{ "i16", DataTypeKind::I16 },
-	{ "u16", DataTypeKind::U16 },
-	{ "i64", DataTypeKind::I64 },
-	{ "u64", DataTypeKind::U64 }
 };
 
 Token Lexer::next() {
@@ -188,10 +176,6 @@ again:
 		if(identifier == name)
 			return Token { line_, type, std::move(identifier) };
 	}
-
-	for(auto [name, kind] : g_types)
-		if(identifier == name)
-			return Token { line_, Token::Type::DATA_TYPE, own_ptr DataType{ kind, nullptr } };
 
 	return Token { line_, Token::Type::IDENTIFIER, std::move(identifier) };
 }
