@@ -18,7 +18,7 @@
 	AST_NODE_ENUMERATOR(COMPARISON_OP, ComparisonOp) \
 	AST_NODE_ENUMERATOR(NUMBER, Number) \
 	AST_NODE_ENUMERATOR(FN_CALL, FnCall) \
-	AST_NODE_ENUMERATOR(VAR_BIND, VarBind) \
+	AST_NODE_ENUMERATOR(VAR_ASSIGNMENT, VarAssignment) \
 	AST_NODE_ENUMERATOR(FN_CALL_OR_VAR_LOOKUP, FnCallOrVarLookup) \
 	AST_NODE_ENUMERATOR(VAR_LOOKUP, VarLookup) \
 	AST_NODE_ENUMERATOR(IF, If) \
@@ -47,7 +47,7 @@ FOR_EACH_AST_NODE
 	virtual ~ASTNode() {}
 };
 
-struct VarBindASTNode;
+struct VarAssignmentASTNode;
 struct ScopeASTNode: public ASTNode {
 	ScopeASTNode(int line)
 		: ASTNode(Type::SCOPE, line) {}
@@ -57,7 +57,7 @@ struct ScopeASTNode: public ASTNode {
 	std::vector<OwnPtr<ASTNode>> nodes;
 
 	// Attributed in misc_semantics
-	std::unordered_map<std::string_view, VarBindASTNode&> var_decls;
+	std::unordered_map<std::string_view, VarAssignmentASTNode&> var_decls;
 };
 
 struct FnDeclASTNode: public ASTNode {
@@ -138,9 +138,9 @@ struct FnCallASTNode: public ASTNode {
 	std::string name;
 };
 
-struct VarBindASTNode: public ASTNode {
-	VarBindASTNode(int line)
-		: ASTNode(Type::VAR_BIND, line) {}
+struct VarAssignmentASTNode: public ASTNode {
+	VarAssignmentASTNode(int line)
+		: ASTNode(Type::VAR_ASSIGNMENT, line) {}
 
 	virtual void print_impl(int indent) override;
 
@@ -236,7 +236,7 @@ public:
 	OwnPtr<ScopeASTNode> parse();
 
 private:
-	OwnPtr<VarBindASTNode> parse_var_bind();
+	OwnPtr<VarAssignmentASTNode> parse_var_assignment();
 	OwnPtr<ArithmeticOpASTNode> parse_arithmetic_op();
 	OwnPtr<ComparisonOpASTNode> parse_comparison_op();
 	OwnPtr<NumberASTNode> parse_number();

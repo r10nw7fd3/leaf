@@ -25,7 +25,7 @@ private:
 	void print_comparison_op(ComparisonOpASTNode& node);
 	void print_number(NumberASTNode& node);
 	void print_fn_call(FnCallASTNode& node);
-	void print_var_bind(VarBindASTNode& node);
+	void print_var_assignment(VarAssignmentASTNode& node);
 	void print_var_lookup(VarLookupASTNode& node);
 	void print_scope_var_decls(ScopeASTNode& scope);
 	void print_if(IfASTNode& node);

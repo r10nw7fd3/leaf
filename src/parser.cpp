@@ -45,9 +45,9 @@ void FnDeclASTNode::print_impl(int indent) {
 	body->print(indent + 1);
 }
 
-void VarBindASTNode::print_impl(int indent) {
+void VarAssignmentASTNode::print_impl(int indent) {
 	print_indent(indent);
-	std::cerr << "VAR_BIND " << name << std::endl;
+	std::cerr << "VAR_ASSIGNMENT " << name << std::endl;
 }
 
 void ArithmeticOpASTNode::print_impl(int indent) {
@@ -169,14 +169,14 @@ OwnPtr<NumberASTNode> Parser::parse_number() {
 	return node;
 }
 
-OwnPtr<VarBindASTNode> Parser::parse_var_bind() {
+OwnPtr<VarAssignmentASTNode> Parser::parse_var_assignment() {
 	if(expect_next(Token::Type::EQ_SIGN))
 		return nullptr;
 
 	if(expect(Token::Type::IDENTIFIER))
 		return nullptr;
 
-	auto node = own_ptr VarBindASTNode(tok_.line);
+	auto node = own_ptr VarAssignmentASTNode(tok_.line);
 	node->name = std::move(std::get<std::string>(tok_.value));
 
 	next();
@@ -289,7 +289,7 @@ OwnPtr<ScopeASTNode> Parser::parse_scope() {
 				break;
 			}
 			case Token::Type::EQ_SIGN: {
-				auto node = parse_var_bind();
+				auto node = parse_var_assignment();
 				if(!node)
 					return nullptr;
 				scope->nodes.push_back(std::move(node));
@@ -448,7 +448,7 @@ OwnPtr<ScopeASTNode> Parser::parse() {
 				break;
 			}
 			case Token::Type::EQ_SIGN: {
-				auto node = parse_var_bind();
+				auto node = parse_var_assignment();
 				if(!node)
 					return nullptr;
 				root->nodes.push_back(std::move(node));

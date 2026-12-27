@@ -17,7 +17,7 @@ public:
 	bool type_check();
 
 private:
-	using ScopeInfo = std::vector<VarBindASTNode*>;
+	using ScopeInfo = std::vector<VarAssignmentASTNode*>;
 
 	RefPtr<ScopeASTNode> root_;
 	std::vector<RefPtr<DataType>> type_stack_;
@@ -34,7 +34,7 @@ private:
 	bool type_check_fn_call(FnCallASTNode& node);
 	bool type_check_arithmetic_op(ArithmeticOpASTNode& node);
 	bool type_check_comparison_op(ComparisonOpASTNode& node);
-	bool type_check_var_bind(VarBindASTNode& node);
+	bool type_check_var_assignment(VarAssignmentASTNode& node);
 	bool type_check_var_lookup(VarLookupASTNode& node);
 	bool type_check_if(IfASTNode& node);
 	bool type_check_else(ElseASTNode& node);

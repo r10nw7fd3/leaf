@@ -136,7 +136,7 @@ bool TypeChecker::type_check_comparison_op(ComparisonOpASTNode& node) {
 	return false;
 }
 
-bool TypeChecker::type_check_var_bind(VarBindASTNode& node) {
+bool TypeChecker::type_check_var_assignment(VarAssignmentASTNode& node) {
 	if(type_stack_.empty()) {
 		err(node.line);
 		std::cerr << "Tried to assign value to variable " << node.name << " but stack is empty" << std::endl;
@@ -317,8 +317,8 @@ bool TypeChecker::type_check(ASTNode& node) {
 			return type_check_arithmetic_op(static_cast<ArithmeticOpASTNode&>(node));
 		case ASTNode::Type::COMPARISON_OP:
 			return type_check_comparison_op(static_cast<ComparisonOpASTNode&>(node));
-		case ASTNode::Type::VAR_BIND:
-			return type_check_var_bind(static_cast<VarBindASTNode&>(node));
+		case ASTNode::Type::VAR_ASSIGNMENT:
+			return type_check_var_assignment(static_cast<VarAssignmentASTNode&>(node));
 		case ASTNode::Type::VAR_LOOKUP:
 			return type_check_var_lookup(static_cast<VarLookupASTNode&>(node));
 		case ASTNode::Type::IF:

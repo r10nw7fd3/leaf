@@ -131,7 +131,7 @@ void CTranspiler::print_fn_call(FnCallASTNode& node) {
 	newline();
 }
 
-void CTranspiler::print_var_bind(VarBindASTNode& node) {
+void CTranspiler::print_var_assignment(VarAssignmentASTNode& node) {
 	write(node.name);
 	write(" = pop();");
 	newline();
@@ -219,8 +219,8 @@ void CTranspiler::print_scope(ScopeASTNode& scope, bool print_var_decls) {
 			case ASTNode::Type::FN_CALL:
 				print_fn_call(static_cast<FnCallASTNode&>(*node));
 				break;
-			case ASTNode::Type::VAR_BIND:
-				print_var_bind(static_cast<VarBindASTNode&>(*node));
+			case ASTNode::Type::VAR_ASSIGNMENT:
+				print_var_assignment(static_cast<VarAssignmentASTNode&>(*node));
 				break;
 			case ASTNode::Type::VAR_LOOKUP:
 				print_var_lookup(static_cast<VarLookupASTNode&>(*node));

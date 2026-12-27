@@ -9,7 +9,7 @@ struct FnDeclASTNode;
 struct FnCallASTNode;
 struct ArithmeticOpASTNode;
 struct ComparisonOpASTNode;
-struct VarBindASTNode;
+struct VarAssignmentASTNode;
 struct VarLookupASTNode;
 struct IfASTNode;
 struct ElseASTNode;

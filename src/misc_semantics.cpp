@@ -78,11 +78,11 @@ void rewrite_fn_call_or_var_lookup_nodes(ScopeASTNode& root) {
 	fn_call_or_var_lookup_rewriting::traverse_scope(root, functions);
 }
 
-using ScopeInfo = std::vector<VarBindASTNode*>;
+using ScopeInfo = std::vector<VarAssignmentASTNode*>;
 namespace scope_node_var_decl_attribution {
 
 static void maybe_add_var_decl_to_scope(ScopeASTNode& scope, std::vector<ScopeInfo>& scope_stack,
-		VarBindASTNode& node) {
+		VarAssignmentASTNode& node) {
 	for(auto info_iter = scope_stack.rbegin(); info_iter != scope_stack.rend(); ++info_iter) {
 		ScopeInfo& info = *info_iter;
 		auto iter = ranges::find_if(info, [&node](auto* val) { return val->name == node.name; });
@@ -98,9 +98,9 @@ static void traverse_scope(ScopeASTNode& scope, std::vector<ScopeInfo>& scope_st
 	scope_stack.emplace_back();
 	for(auto& node : scope.nodes) {
 		switch(node->type) {
-			case ASTNode::Type::VAR_BIND: {
-				auto& var_bind = static_cast<VarBindASTNode&>(*node);
-				maybe_add_var_decl_to_scope(scope, scope_stack, var_bind);
+			case ASTNode::Type::VAR_ASSIGNMENT: {
+				auto& var_assignment = static_cast<VarAssignmentASTNode&>(*node);
+				maybe_add_var_decl_to_scope(scope, scope_stack, var_assignment);
 				break;
 			}
 			case ASTNode::Type::SCOPE:
