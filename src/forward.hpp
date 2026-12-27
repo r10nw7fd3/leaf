@@ -19,3 +19,5 @@ struct CastASTNode;
 struct BuiltinFnCallASTNode;
 struct NumberASTNode;
 struct VarDeclarationASTNode;
+struct ToASTNode;
+struct AtASTNode;

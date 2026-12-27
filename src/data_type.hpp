@@ -24,17 +24,16 @@ enum class DataTypeKind {
 struct DataType {
 	DataTypeKind kind;
 
-	OwnPtr<DataType> base;
+	OwnPtr<DataType> base = nullptr;
+	size_t array_length = 0;
 
 	bool operator==(const DataType& other) const {
-		// There has to be a better way to express this..
 		if(kind != other.kind)
 			return false;
-		if(!base && !other.base)
-			return true;
-		if((base && !other.base) || (!base && other.base))
-			return false;
-		return base == other.base;
+		if(kind == DataTypeKind::ARRAY)
+			return array_length == other.array_length &&
+				base && other.base && *base == *other.base;
+		return true;
 	}
 
 	bool operator!=(const DataType& other) const {
@@ -55,6 +54,23 @@ struct DataType {
 				return "i64"sv;
 			case DataTypeKind::U64:
 				return "u64"sv;
+			case DataTypeKind::ARRAY:
+				switch(base->kind) {
+					case DataTypeKind::I32:
+						return "i32[]"sv;
+					case DataTypeKind::U32:
+						return "u32[]"sv;
+					case DataTypeKind::I16:
+						return "i16[]"sv;
+					case DataTypeKind::U16:
+						return "u16[]"sv;
+					case DataTypeKind::I64:
+						return "i64[]"sv;
+					case DataTypeKind::U64:
+						return "u64[]"sv;
+					default:
+						assert(0);
+				}
 			default:
 				assert(0);
 		}

@@ -35,7 +35,11 @@
 		TOKEN_TYPE_ENUMERATOR(GREATER_OR_EQUAL) \
 		TOKEN_TYPE_ENUMERATOR(EQUAL) \
 		TOKEN_TYPE_ENUMERATOR(NOT_EQUAL) \
-		TOKEN_TYPE_ENUMERATOR(DECLARE)
+		TOKEN_TYPE_ENUMERATOR(DECLARE) \
+		TOKEN_TYPE_ENUMERATOR(OSQBRACKET) \
+		TOKEN_TYPE_ENUMERATOR(CSQBRACKET) \
+		TOKEN_TYPE_ENUMERATOR(AT) \
+		TOKEN_TYPE_ENUMERATOR(TO)
 
 struct Token {
 	enum class Type {
@@ -78,7 +82,6 @@ private:
 
 	inline bool is_valid_identifier() {
 		return
-			!isspace(ch()) /*&& !isdigit(ch()) */&&
-			ch() != ':' && ch() != ';';
+			isalnum(ch()) || ch() == '_';
 	}
 };

@@ -30,7 +30,7 @@ void CTranspiler::print_prologue() {
 #include <stdio.h>
 
 typedef int32_t i32; typedef uint32_t u32; typedef int16_t i16; typedef uint16_t u16; typedef int64_t i64; typedef uint64_t u64;
-typedef union { i32 as_i32; u32 as_u32; i16 as_i16; u16 as_u16; i64 as_i64; u64 as_u64; } Value;
+typedef union { i32 as_i32; u32 as_u32; i16 as_i16; u16 as_u16; i64 as_i64; u64 as_u64; void* as_ptr; } Value;
 Value g_stack[1024];
 Value* sp = g_stack;
 void push(Value val) { assert(sp < g_stack + 1024); *sp++ = val; }
@@ -73,6 +73,9 @@ void CTranspiler::print_value_access(const char* var_name, const DataType& type)
 			break;
 		case DataTypeKind::U64:
 			write("as_u64");
+			break;
+		case DataTypeKind::ARRAY:
+			write("as_ptr");
 			break;
 		default:
 			assert(0);
@@ -150,6 +153,19 @@ void CTranspiler::print_scope_var_decls(ScopeASTNode& scope) {
 		write(name);
 		write(';');
 		newline();
+
+		if(node.type == ASTNode::Type::VAR_DECLARATION) {
+			auto& var_type = *node.data_type.value();
+			if(var_type.kind == DataTypeKind::ARRAY) {
+				write(var_type.base->stringify());
+				write(' ');
+				print_array_storage_name(name);
+				write('[');
+				write(var_type.array_length);
+				write("];");
+				newline();
+			}
+		}
 	}
 }
 
@@ -202,6 +218,42 @@ void CTranspiler::print_builtin_fn_call(BuiltinFnCallASTNode& node) {
 	newline();
 }
 
+void CTranspiler::print_to(ToASTNode& node) {
+	// op1 = pop(); // array
+	// op2 = pop(); // index
+	// ((i32*) op1.as_ptr)[op2.as_u32] = pop().as_i32;
+
+	write("op1 = pop();");
+	newline();
+	write("op2 = pop();");
+	newline();
+	write("((");
+	write((*node.array_type)->base->stringify());
+	write("*) op1.as_ptr)[op2.as_u32] = ");
+	print_value_access("pop()", *(*node.array_type)->base);
+	write(";");
+	newline();
+}
+
+void CTranspiler::print_at(AtASTNode& node) {
+	// op1 = pop(); // array
+	// op2 = pop(); // index
+	// op1.as_i32 = ((i32*) op1.as_ptr)[op2.as_u32];
+	// push(op1);
+
+	write("op1 = pop();");
+	newline();
+	write("op2 = pop();");
+	newline();
+	print_value_access("op1", *(*node.array_type)->base);
+	write(" = ((");
+	write((*node.array_type)->base->stringify());
+	write("*) op1.as_ptr)[op2.as_u32];");
+	newline();
+	write("push(op1);");
+	newline();
+}
+
 void CTranspiler::print_scope(ScopeASTNode& scope, bool print_var_decls) {
 	if(print_var_decls)
 		print_scope_var_decls(scope);
@@ -246,11 +298,38 @@ void CTranspiler::print_scope(ScopeASTNode& scope, bool print_var_decls) {
 				// Var dels are printed by print_scope(),
 				// so don't need to do anything here
 				break;
+			case ASTNode::Type::TO:
+				print_to(static_cast<ToASTNode&>(*node));
+				break;
+			case ASTNode::Type::AT:
+				print_at(static_cast<AtASTNode&>(*node));
+				break;
 			default:
 				node->print();
 				assert(0);
 		}
 	}
+}
+
+void CTranspiler::print_array_storage_to_value_assignments(ScopeASTNode& node) {
+	for(auto& [name, node] : node.var_decls) {
+		if(node.type == ASTNode::Type::VAR_DECLARATION) {
+			auto& var_type = *node.data_type.value();
+			if(var_type.kind == DataTypeKind::ARRAY) {
+				write(name);
+				write(".as_ptr = ");
+				print_array_storage_name(name);
+				write(';');
+				newline();
+			}
+		}
+	}
+}
+
+void CTranspiler::print_array_storage_name(std::string_view name) {
+	write("__");
+	write(name);
+	write("_storage");
 }
 
 void CTranspiler::print_global_scope(ScopeASTNode& root) {
@@ -260,6 +339,7 @@ void CTranspiler::print_global_scope(ScopeASTNode& root) {
 	newline();
 	write("Value op1, op2;");
 	newline();
+	print_array_storage_to_value_assignments(root);
 	print_scope(root, false);
 	write('}');
 	newline();

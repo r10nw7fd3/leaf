@@ -144,6 +144,16 @@ void VarDeclarationASTNode::print_impl(int indent) {
 		<< " " << name << std::endl;
 }
 
+void ToASTNode::print_impl(int indent) {
+	print_indent(indent);
+	std::cerr << "TO" << std::endl;
+}
+
+void AtASTNode::print_impl(int indent) {
+	print_indent(indent);
+	std::cerr << "AT" << std::endl;
+}
+
 OwnPtr<DataType> Parser::parse_data_type() {
 	if(expect(Token::Type::IDENTIFIER))
 		return nullptr;
@@ -159,7 +169,22 @@ OwnPtr<DataType> Parser::parse_data_type() {
 
 	next();
 
-	return own_ptr DataType { iter->second, nullptr };
+	if(tok_.type == Token::Type::OSQBRACKET) {
+		next();
+		if(expect(Token::Type::NUMBER))
+			return nullptr;
+
+		long long length = std::get<long long>(tok_.value);
+
+		next();
+		if(expect_next(Token::Type::CSQBRACKET))
+			return nullptr;
+
+		auto inner = own_ptr DataType { iter->second };
+		return own_ptr DataType { DataTypeKind::ARRAY, std::move(inner), static_cast<size_t>(length) };
+	}
+	else
+		return own_ptr DataType { iter->second };
 }
 
 OwnPtr<ArithmeticOpASTNode> Parser::parse_arithmetic_op() {
@@ -377,6 +402,14 @@ OwnPtr<ScopeASTNode> Parser::parse_scope() {
 				scope->nodes.push_back(std::move(node));
 				break;
 			}
+			case Token::Type::TO:
+				scope->nodes.push_back(own_ptr ToASTNode { tok_.line });
+				next();
+				break;
+			case Token::Type::AT:
+				scope->nodes.push_back(own_ptr AtASTNode { tok_.line });
+				next();
+				break;
 			default:
 				err();
 				std::cerr << "Unexpected token: ";
@@ -539,6 +572,14 @@ OwnPtr<ScopeASTNode> Parser::parse() {
 				root->nodes.push_back(std::move(node));
 				break;
 			}
+			case Token::Type::TO:
+				root->nodes.push_back(own_ptr ToASTNode { tok_.line });
+				next();
+				break;
+			case Token::Type::AT:
+				root->nodes.push_back(own_ptr AtASTNode { tok_.line });
+				next();
+				break;
 			default:
 				err();
 				std::cerr << "Unexpected token: ";

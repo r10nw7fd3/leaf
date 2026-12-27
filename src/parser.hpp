@@ -26,7 +26,9 @@
 	AST_NODE_ENUMERATOR(WHILE, While) \
 	AST_NODE_ENUMERATOR(CAST, Cast) \
 	AST_NODE_ENUMERATOR(BUILTIN_FN_CALL, BuiltinFnCall) \
-	AST_NODE_ENUMERATOR(VAR_DECLARATION, VarDeclaration)
+	AST_NODE_ENUMERATOR(VAR_DECLARATION, VarDeclaration) \
+	AST_NODE_ENUMERATOR(TO, To) \
+	AST_NODE_ENUMERATOR(AT, At)
 
 // Strictly speaking some of these nodes do not directly represent the syntax
 struct ASTNode {
@@ -238,6 +240,26 @@ struct VarDeclarationASTNode: public VarDeclOrDefASTNode {
 		: VarDeclOrDefASTNode(Type::VAR_DECLARATION, line) {}
 
 	virtual void print_impl(int indent) override;
+};
+
+struct ToASTNode: public ASTNode {
+	ToASTNode(int line)
+		: ASTNode(Type::TO, line) {}
+
+	virtual void print_impl(int indent) override;
+
+	// Attributed during type checking
+	std::optional<RefPtr<DataType>> array_type;
+};
+
+struct AtASTNode: public ASTNode {
+	AtASTNode(int line)
+		: ASTNode(Type::AT, line) {}
+
+	virtual void print_impl(int indent) override;
+
+	// Attributed during type checking
+	std::optional<RefPtr<DataType>> array_type;
 };
 
 class Parser {

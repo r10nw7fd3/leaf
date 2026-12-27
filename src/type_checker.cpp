@@ -34,6 +34,13 @@ bool TypeChecker::type_check_function(FnDeclASTNode& node) {
 	if(type_check_scope(*node.body))
 		return true;
 
+	if(ranges::find_if(node.ret_types, [](auto& type) { return type->kind == DataTypeKind::ARRAY; })
+			!= node.ret_types.end()) {
+		err(node.line);
+		std::cerr << "Functions cannot return arrays" << std::endl;
+		return true;
+	}
+
 	if(!ranges::equal(type_stack_, node.ret_types, g_deref_equal_to)) {
 		err(node.line);
 		std::cerr << "Invalid return values in signature of " << node.name << std::endl;
@@ -131,7 +138,7 @@ bool TypeChecker::type_check_comparison_op(ComparisonOpASTNode& node) {
 	}
 
 	node.operands_type = std::move(type1);
-	type_stack_.push_back(own_ptr DataType { DataTypeKind::U32, nullptr });
+	type_stack_.push_back(own_ptr DataType { DataTypeKind::U32 });
 
 	return false;
 }
@@ -331,6 +338,71 @@ bool TypeChecker::type_check_var_declaration(VarDeclarationASTNode& node) {
 	return false;
 }
 
+bool TypeChecker::type_check_to(ToASTNode& node) {
+	if(type_stack_.size() < 3) {
+		err(node.line);
+		std::cerr << "To operator expects 3 elements on the stack" << std::endl;
+		return true;
+	}
+
+	if(type_stack_.back()->kind != DataTypeKind::ARRAY) {
+		err(node.line);
+		std::cerr << "To operator expects an array at the top of the stack" << std::endl;
+		return true;
+	}
+	auto array_type = std::move(type_stack_.back());
+	type_stack_.pop_back();
+
+	if(type_stack_.back()->kind != DataTypeKind::U32) {
+		err(node.line);
+		std::cerr << "Array index must be of type u32, but is " << type_stack_.back()->stringify() << " instead" << std::endl; 
+		return true;
+	}
+	type_stack_.pop_back();
+
+	if(*type_stack_.back() != *array_type->base) {
+		err(node.line);
+		std::cerr << "Array element type is different from the type of the value on the stack" << std::endl;
+		note(node.line);
+		std::cerr << "Element type: " << array_type->base->stringify() << ", value type: " << type_stack_.back()->stringify() << std::endl;
+		return true;
+	}
+	type_stack_.pop_back();
+
+	node.array_type = std::move(array_type);
+
+	return false;
+}
+
+bool TypeChecker::type_check_at(AtASTNode& node) {
+	if(type_stack_.size() < 2) {
+		err(node.line);
+		std::cerr << "At operator expects 2 elements on the stack" << std::endl;
+		return true;
+	}
+
+	if(type_stack_.back()->kind != DataTypeKind::ARRAY) {
+		err(node.line);
+		std::cerr << "At operator expects an array at the top of the stack" << std::endl;
+		return true;
+	}
+	auto array_type = std::move(type_stack_.back());
+	type_stack_.pop_back();
+
+	if(type_stack_.back()->kind != DataTypeKind::U32) {
+		err(node.line);
+		std::cerr << "Array index must be of type u32, but is " << type_stack_.back()->stringify() << " instead" << std::endl;
+		return true;
+	}
+	type_stack_.pop_back();
+
+	type_stack_.push_back(own_ptr DataType { array_type->base->kind });
+
+	node.array_type = std::move(array_type);
+
+	return false;
+}
+
 bool TypeChecker::type_check_functions() {
 	for(auto& [k, v] : functions_) {
 		type_stack_ = {};
@@ -346,7 +418,7 @@ bool TypeChecker::type_check(ASTNode& node) {
 		case ASTNode::Type::SCOPE:
 			return type_check_scope(static_cast<ScopeASTNode&>(node));
 		case ASTNode::Type::NUMBER:
-			type_stack_.push_back(ref_ptr DataType{ DataTypeKind::I32, nullptr });
+			type_stack_.push_back(ref_ptr DataType { DataTypeKind::I32 });
 			break;
 		case ASTNode::Type::FN_CALL:
 			return type_check_fn_call(static_cast<FnCallASTNode&>(node));
@@ -372,6 +444,10 @@ bool TypeChecker::type_check(ASTNode& node) {
 			return type_check_builtin_fn_call(static_cast<BuiltinFnCallASTNode&>(node));
 		case ASTNode::Type::VAR_DECLARATION:
 			return type_check_var_declaration(static_cast<VarDeclarationASTNode&>(node));
+		case ASTNode::Type::TO:
+			return type_check_to(static_cast<ToASTNode&>(node));
+		case ASTNode::Type::AT:
+			return type_check_at(static_cast<AtASTNode&>(node));
 		default:
 			err(node.line);
 			std::cerr << "Could not type check node " << std::endl;

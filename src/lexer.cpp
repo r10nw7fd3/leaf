@@ -30,6 +30,10 @@ void Token::print() {
 		case Type::EQUAL:
 		case Type::NOT_EQUAL:
 		case Type::DECLARE:
+		case Type::OSQBRACKET:
+		case Type::CSQBRACKET:
+		case Type::TO:
+		case Type::AT:
 			std::cerr << stringify_token_type(type) << std::endl;
 			break;
 		case Type::NUMBER:
@@ -49,7 +53,9 @@ static const std::pair<const char*, Token::Type> g_keywords[] = {
 	{ "else", Token::Type::ELSE },
 	{ "while", Token::Type::WHILE },
 	{ "as", Token::Type::AS },
-	{ "declare", Token::Type::DECLARE }
+	{ "declare", Token::Type::DECLARE },
+	{ "to", Token::Type::TO },
+	{ "at", Token::Type::AT }
 };
 
 Token Lexer::next() {
@@ -152,6 +158,16 @@ again:
 			chop();
 			return Token { line_, Token::Type::NOT_EQUAL };
 		}
+	}
+
+	if(ch() == '[') {
+		chop();
+		return Token { line_, Token::Type::OSQBRACKET };
+	}
+
+	if(ch() == ']') {
+		chop();
+		return Token { line_, Token::Type::CSQBRACKET };
 	}
 
 	if(isdigit(ch())) {
