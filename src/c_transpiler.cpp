@@ -29,8 +29,8 @@ void CTranspiler::print_prologue() {
 #include <stdint.h>
 #include <stdio.h>
 
-typedef int32_t i32; typedef uint32_t u32; typedef int16_t i16; typedef uint16_t u16; typedef int64_t i64; typedef uint64_t u64;
-typedef union { i32 as_i32; u32 as_u32; i16 as_i16; u16 as_u16; i64 as_i64; u64 as_u64; void* as_ptr; } Value;
+typedef int32_t i32; typedef uint32_t u32; typedef int16_t i16; typedef uint16_t u16; typedef int64_t i64; typedef uint64_t u64; typedef int8_t i8; typedef uint8_t u8;
+typedef union { i32 as_i32; u32 as_u32; i16 as_i16; u16 as_u16; i64 as_i64; u64 as_u64; i8 as_i8; u8 as_u8; void* as_ptr; } Value;
 Value g_stack[1024];
 Value* sp = g_stack;
 void push(Value val) { assert(sp < g_stack + 1024); *sp++ = val; }
@@ -56,17 +56,23 @@ void CTranspiler::print_value_access(const char* var_name, const DataType& type)
 	write(var_name);
 	write('.');
 	switch(type.kind) {
-		case DataTypeKind::I32:
-			write("as_i32");
+		case DataTypeKind::I8:
+			write("as_i8");
 			break;
-		case DataTypeKind::U32:
-			write("as_u32");
+		case DataTypeKind::U8:
+			write("as_u8");
 			break;
 		case DataTypeKind::I16:
 			write("as_i16");
 			break;
 		case DataTypeKind::U16:
 			write("as_u16");
+			break;
+		case DataTypeKind::I32:
+			write("as_i32");
+			break;
+		case DataTypeKind::U32:
+			write("as_u32");
 			break;
 		case DataTypeKind::I64:
 			write("as_i64");

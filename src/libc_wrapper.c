@@ -4,8 +4,8 @@
 #include <stdio.h>
 #include <stdint.h>
 
-typedef int32_t i32; typedef uint32_t u32; typedef int16_t i16; typedef uint16_t u16; typedef int64_t i64; typedef uint64_t u64;
-typedef union { i32 as_i32; u32 as_u32; i16 as_i16; u16 as_u16; i64 as_i64; u64 as_u64; void* as_ptr; } Value;
+typedef int32_t i32; typedef uint32_t u32; typedef int16_t i16; typedef uint16_t u16; typedef int64_t i64; typedef uint64_t u64; typedef int8_t i8; typedef uint8_t u8;
+typedef union { i32 as_i32; u32 as_u32; i16 as_i16; u16 as_u16; i64 as_i64; u64 as_u64; i8 as_i8; u8 as_u8; void* as_ptr; } Value;
 extern Value g_stack[1024];
 extern Value* sp;
 

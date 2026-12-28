@@ -7,7 +7,7 @@ endif
 syn keyword leaf_conditionals if else
 syn keyword leaf_repeat while
 syn keyword leaf_misc_keywords fn as declare to at
-syn keyword leaf_types i32 u32 i16 u16 i64 u64
+syn keyword leaf_types i8 u8 i16 u16 i32 u32 i64 u64
 syn keyword leaf_operators - + * / < > <= >= =
 syn keyword leaf_todo TODO FIXME XXX contained
 syn region leaf_comment start=";.*" end="$" contains=leaf_todo

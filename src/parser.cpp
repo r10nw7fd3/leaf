@@ -313,6 +313,8 @@ OwnPtr<CastASTNode> Parser::parse_as() {
 
 	auto node = own_ptr CastASTNode(as_line);
 	node->data_type = std::move(parse_data_type());
+	if(!node->data_type)
+		return nullptr;
 
 	return node;
 }
@@ -324,6 +326,8 @@ OwnPtr<VarDeclarationASTNode> Parser::parse_declare() {
 
 	auto node = own_ptr VarDeclarationASTNode(line);
 	node->data_type = std::move(parse_data_type());
+	if(!node->data_type)
+		return nullptr;
 
 	if(expect(Token::Type::IDENTIFIER))
 		return nullptr;
@@ -481,14 +485,20 @@ OwnPtr<FnDeclASTNode> Parser::parse_fn_decl() {
 		return nullptr;
 	
 
-	while(tok_.type == Token::Type::IDENTIFIER)
+	while(tok_.type == Token::Type::IDENTIFIER) {
 		fn_decl->arg_types.push_back(std::move(parse_data_type()));
+		if(!fn_decl->arg_types.back())
+			return nullptr;
+	}
 
 	if(expect_next(Token::Type::ARROW))
 		return nullptr;
 
-	while(tok_.type == Token::Type::IDENTIFIER)
+	while(tok_.type == Token::Type::IDENTIFIER) {
 		fn_decl->ret_types.push_back(std::move(parse_data_type()));
+		if(!fn_decl->ret_types.back())
+			return nullptr;
+	}
 
 	if(tok_.type == Token::Type::AT_SIGN) {
 		next();
