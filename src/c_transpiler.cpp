@@ -50,6 +50,13 @@ push(op1); push(op2);
 pop();
 })?");
 	newline();
+
+	write(R"?(void dup(void) {
+Value op1;
+op1 = pop();
+push(op1);
+push(op1);
+})?");
 }
 
 void CTranspiler::print_value_access(const char* var_name, const DataType& type) {

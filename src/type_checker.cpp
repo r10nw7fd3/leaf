@@ -312,6 +312,14 @@ bool TypeChecker::type_check_builtin_fn_call(BuiltinFnCallASTNode& node) {
 			}
 			type_stack_.pop_back();
 			break;
+		case BuiltinFnType::DUP:
+			if(type_stack_.empty()) {
+				err(node.line);
+				std::cerr << "Dup operation expects an element on the stack" << std::endl;
+				return true;
+			}
+			type_stack_.push_back(type_stack_.back());
+			break;
 		default:
 			assert(0);
 	}

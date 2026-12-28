@@ -15,12 +15,14 @@ namespace views = std::views;
 
 enum class BuiltinFnType {
 	SWAP,
-	DROP
+	DROP,
+	DUP
 };
 
-static const std::array<std::pair<const char*, BuiltinFnType>, 2> g_builtin_functions = {{
+static const std::array<std::pair<const char*, BuiltinFnType>, 3> g_builtin_functions = {{
 	{ "swap", BuiltinFnType::SWAP },
-	{ "drop", BuiltinFnType::DROP }
+	{ "drop", BuiltinFnType::DROP },
+	{ "dup", BuiltinFnType::DUP }
 }};
 
 static inline std::string_view stringify_builtin_fn_type(BuiltinFnType type) {
@@ -29,6 +31,8 @@ static inline std::string_view stringify_builtin_fn_type(BuiltinFnType type) {
 			return "swap"sv;
 		case BuiltinFnType::DROP:
 			return "drop"sv;
+		case BuiltinFnType::DUP:
+			return "dup"sv;
 		default:
 			assert(0);
 	}
