@@ -28,7 +28,8 @@
 	AST_NODE_ENUMERATOR(BUILTIN_FN_CALL, BuiltinFnCall) \
 	AST_NODE_ENUMERATOR(VAR_DECLARATION, VarDeclaration) \
 	AST_NODE_ENUMERATOR(TO, To) \
-	AST_NODE_ENUMERATOR(AT, At)
+	AST_NODE_ENUMERATOR(AT, At) \
+	AST_NODE_ENUMERATOR(BITWISE_OP, BitwiseOp)
 
 // Strictly speaking some of these nodes do not directly represent the syntax
 struct ASTNode {
@@ -262,6 +263,28 @@ struct AtASTNode: public ASTNode {
 	std::optional<RefPtr<DataType>> array_type;
 };
 
+struct BitwiseOpASTNode: public ASTNode {
+	BitwiseOpASTNode(int line)
+		: ASTNode(Type::BITWISE_OP, line) {}
+
+	virtual void print_impl(int indent) override;
+
+	enum class OpType {
+		AND,
+		OR,
+		NOT,
+		LSHIFT,
+		RSHIFT,
+		XOR
+	};
+
+	OpType op_type;
+
+	// Attributed during type checking
+	std::optional<RefPtr<DataType>> op1_type;
+	std::optional<RefPtr<DataType>> op2_type;
+};
+
 class Parser {
 public:
 	Parser(std::string_view code, std::string_view filename, bool print_tokens)
@@ -282,6 +305,7 @@ private:
 	OwnPtr<WhileASTNode> parse_while();
 	OwnPtr<CastASTNode> parse_as();
 	OwnPtr<VarDeclarationASTNode> parse_declare();
+	OwnPtr<BitwiseOpASTNode> parse_bitwise_op();
 
 	inline void next() {
 		tok_ = lexer_.next();

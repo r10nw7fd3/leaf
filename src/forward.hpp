@@ -21,3 +21,4 @@ struct NumberASTNode;
 struct VarDeclarationASTNode;
 struct ToASTNode;
 struct AtASTNode;
+struct BitwiseOpASTNode;

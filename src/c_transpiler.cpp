@@ -254,6 +254,42 @@ void CTranspiler::print_at(AtASTNode& node) {
 	newline();
 }
 
+void CTranspiler::print_bitwise_op(BitwiseOpASTNode& node) {
+	write("op1 = pop();");
+	newline();
+
+	if(node.op_type == BitwiseOpASTNode::OpType::NOT) {
+		print_value_access("op1", **node.op1_type);
+		write(" = ~");
+		print_value_access("op1", **node.op1_type);
+		write(';');
+		newline();
+		write("push(op1);");
+		newline();
+		return;
+	}
+
+	write("op2 = pop();");
+	newline();
+	print_value_access("op1", **node.op1_type);
+	write(" = ");
+	print_value_access("op2", **node.op1_type);
+	switch(node.op_type) {
+		case BitwiseOpASTNode::OpType::AND: write(" & "); break;
+		case BitwiseOpASTNode::OpType::OR: write(" | "); break;
+		case BitwiseOpASTNode::OpType::XOR: write(" ^ "); break;
+		case BitwiseOpASTNode::OpType::LSHIFT: write(" << "); break;
+		case BitwiseOpASTNode::OpType::RSHIFT: write(" >> "); break;
+		default: assert(0);
+	}
+
+	print_value_access("op1", **node.op2_type);
+	write(';');
+	newline();
+	write("push(op1);");
+	newline();
+}
+
 void CTranspiler::print_scope(ScopeASTNode& scope, bool print_var_decls) {
 	if(print_var_decls)
 		print_scope_var_decls(scope);
@@ -303,6 +339,9 @@ void CTranspiler::print_scope(ScopeASTNode& scope, bool print_var_decls) {
 				break;
 			case ASTNode::Type::AT:
 				print_at(static_cast<AtASTNode&>(*node));
+				break;
+			case ASTNode::Type::BITWISE_OP:
+				print_bitwise_op(static_cast<BitwiseOpASTNode&>(*node));
 				break;
 			default:
 				node->print();

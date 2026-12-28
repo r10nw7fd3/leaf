@@ -39,8 +39,9 @@ private:
 	void print_builtin_fn_call(BuiltinFnCallASTNode& node);
 	void print_to(ToASTNode& node);
 	void print_at(AtASTNode& node);
+	void print_bitwise_op(BitwiseOpASTNode& node);
+	
 	void print_scope(ScopeASTNode& scope, bool print_var_decls = true);
-
 	void print_global_scope(ScopeASTNode& root);
 	void print_functions(std::vector<FnDeclASTNode*>& fns);
 

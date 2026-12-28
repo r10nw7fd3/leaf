@@ -154,6 +154,21 @@ void AtASTNode::print_impl(int indent) {
 	std::cerr << "AT" << std::endl;
 }
 
+void BitwiseOpASTNode::print_impl(int indent) {
+	print_indent(indent);
+	std::cerr << "BITWISE_OP " << std::endl;
+	switch(op_type) {
+		case OpType::AND: std::cerr << '&'; break;
+		case OpType::OR: std::cerr << '|'; break;
+		case OpType::NOT: std::cerr << '~'; break;
+		case OpType::LSHIFT: std::cerr << "<<"; break;
+		case OpType::RSHIFT: std::cerr << ">>"; break;
+		case OpType::XOR: std::cerr << '^'; break;
+		default: assert(0);
+	}
+	std::cerr << std::endl;
+}
+
 OwnPtr<DataType> Parser::parse_data_type() {
 	if(expect(Token::Type::IDENTIFIER))
 		return nullptr;
@@ -320,6 +335,22 @@ OwnPtr<VarDeclarationASTNode> Parser::parse_declare() {
 	return node;
 }
 
+OwnPtr<BitwiseOpASTNode> Parser::parse_bitwise_op() {
+	auto ret = own_ptr BitwiseOpASTNode(tok_.line);
+	switch(tok_.type) {
+		case Token::Type::AND_SIGN: ret->op_type = BitwiseOpASTNode::OpType::AND; break;
+		case Token::Type::OR_SIGN: ret->op_type = BitwiseOpASTNode::OpType::OR; break;
+		case Token::Type::TILDE: ret->op_type = BitwiseOpASTNode::OpType::NOT; break;
+		case Token::Type::LSHIFT: ret->op_type = BitwiseOpASTNode::OpType::LSHIFT; break;
+		case Token::Type::RSHIFT: ret->op_type = BitwiseOpASTNode::OpType::RSHIFT; break;
+		case Token::Type::CARET: ret->op_type = BitwiseOpASTNode::OpType::XOR; break;
+		default: assert(0);
+	}
+	next();
+
+	return ret;
+}
+
 OwnPtr<ScopeASTNode> Parser::parse_scope() {
 	auto scope = own_ptr ScopeASTNode(tok_.line);
 	while(tok_.type != Token::Type::CCURLY) {
@@ -410,6 +441,18 @@ OwnPtr<ScopeASTNode> Parser::parse_scope() {
 				scope->nodes.push_back(own_ptr AtASTNode { tok_.line });
 				next();
 				break;
+			case Token::Type::AND_SIGN:
+			case Token::Type::OR_SIGN:
+			case Token::Type::TILDE:
+			case Token::Type::LSHIFT:
+			case Token::Type::RSHIFT:
+			case Token::Type::CARET: {
+				auto node = parse_bitwise_op();
+				if(!node)
+					return nullptr;
+				scope->nodes.push_back(std::move(node));
+				break;
+			}
 			default:
 				err();
 				std::cerr << "Unexpected token: ";
@@ -580,6 +623,18 @@ OwnPtr<ScopeASTNode> Parser::parse() {
 				root->nodes.push_back(own_ptr AtASTNode { tok_.line });
 				next();
 				break;
+			case Token::Type::AND_SIGN:
+			case Token::Type::OR_SIGN:
+			case Token::Type::TILDE:
+			case Token::Type::LSHIFT:
+			case Token::Type::RSHIFT:
+			case Token::Type::CARET: {
+				auto node = parse_bitwise_op();
+				if(!node)
+					return nullptr;
+				root->nodes.push_back(std::move(node));
+				break;
+			}
 			default:
 				err();
 				std::cerr << "Unexpected token: ";

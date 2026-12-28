@@ -34,6 +34,12 @@ void Token::print() {
 		case Type::CSQBRACKET:
 		case Type::TO:
 		case Type::AT:
+		case Type::AND_SIGN:
+		case Type::OR_SIGN:
+		case Type::TILDE:
+		case Type::LSHIFT:
+		case Type::RSHIFT:
+		case Type::CARET:
 			std::cerr << stringify_token_type(type) << std::endl;
 			break;
 		case Type::NUMBER:
@@ -140,6 +146,10 @@ again:
 			chop();
 			return Token { line_, Token::Type::LESS_OR_EQUAL };
 		}
+		if(!eof() && ch() == '<') {
+			chop();
+			return Token { line_, Token::Type::LSHIFT };
+		}
 		return Token { line_, Token::Type::LESS };
 	}
 
@@ -148,6 +158,10 @@ again:
 		if(!eof() && ch() == '=') {
 			chop();
 			return Token { line_, Token::Type::GREATER_OR_EQUAL };
+		}
+		if(!eof() && ch() == '>') {
+			chop();
+			return Token { line_, Token::Type::RSHIFT };
 		}
 		return Token { line_, Token::Type::GREATER };
 	}
@@ -168,6 +182,26 @@ again:
 	if(ch() == ']') {
 		chop();
 		return Token { line_, Token::Type::CSQBRACKET };
+	}
+
+	if(ch() == '&') {
+		chop();
+		return Token { line_, Token::Type::AND_SIGN };
+	}
+
+	if(ch() == '|') {
+		chop();
+		return Token { line_, Token::Type::OR_SIGN };
+	}
+
+	if(ch() == '~') {
+		chop();
+		return Token { line_, Token::Type::TILDE };
+	}
+
+	if(ch() == '^') {
+		chop();
+		return Token { line_, Token::Type::CARET };
 	}
 
 	if(isdigit(ch())) {

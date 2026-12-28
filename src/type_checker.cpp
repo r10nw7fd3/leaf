@@ -403,6 +403,86 @@ bool TypeChecker::type_check_at(AtASTNode& node) {
 	return false;
 }
 
+bool TypeChecker::type_check_bitwise_op(BitwiseOpASTNode& node) {
+	auto assert_two_elems = [&](const char* op) -> bool {
+		if(type_stack_.size() < 2) {
+			err(node.line);
+			std::cerr << "Bitwise " << op << " operator expects two elements on the stack" << std::endl;
+			return true;
+		}
+		return false;
+	};
+
+	auto check_and_or_xor = [&](const char* op) -> bool {
+		if(assert_two_elems(op))
+			return true;
+
+		auto type1 = std::move(type_stack_.back());
+		type_stack_.pop_back();
+		auto type2 = std::move(type_stack_.back());
+		type_stack_.pop_back();
+
+		if(*type1 != *type2 || !type1->is_integer()) {
+			err(node.line);
+			std::cerr << "Bitwise " << op << " operator expects two integers of the same type on the stack" << std::endl;
+			return true;
+		}
+
+		type_stack_.push_back(type1);
+		node.op1_type = std::move(type1);
+		node.op2_type = std::move(type2);
+
+		return false;
+	};
+
+	// TODO: Put more constrains
+	auto check_shift = [&](const char* op) -> bool {
+		if(assert_two_elems(op))
+			return true;
+
+		auto count_type = std::move(type_stack_.back());
+		type_stack_.pop_back();
+		auto value_type = std::move(type_stack_.back());
+		type_stack_.pop_back();
+
+		if(!value_type->is_integer() || !count_type->is_integer()) {
+			err(node.line);
+			std::cerr << "Bitwise " << op << " operator expects two integers on the stack" << std::endl;
+			return true;
+		}
+
+		type_stack_.push_back(value_type);
+		node.op1_type = std::move(value_type);
+		node.op2_type = std::move(count_type);
+
+		return false;
+	};
+
+	switch(node.op_type) {
+		case BitwiseOpASTNode::OpType::NOT:
+			if(type_stack_.size() == 0 || !type_stack_.back()->is_integer()) {
+				err(node.line);
+				std::cerr << "Bitwise NOT operator expects an integer on the stack" << std::endl;
+				return true;
+			}
+			node.op1_type = type_stack_.back();
+			return false;
+		case BitwiseOpASTNode::OpType::AND:
+			return check_and_or_xor("AND");
+		case BitwiseOpASTNode::OpType::OR:
+			return check_and_or_xor("OR");
+		case BitwiseOpASTNode::OpType::XOR:
+			return check_and_or_xor("XOR");
+		case BitwiseOpASTNode::OpType::LSHIFT:
+			return check_shift("LSHIFT");
+		case BitwiseOpASTNode::OpType::RSHIFT:
+			return check_shift("RSHIFT");
+		default: assert(0);
+	}
+
+	return false;
+}
+
 bool TypeChecker::type_check_functions() {
 	for(auto& [k, v] : functions_) {
 		type_stack_ = {};
@@ -448,6 +528,8 @@ bool TypeChecker::type_check(ASTNode& node) {
 			return type_check_to(static_cast<ToASTNode&>(node));
 		case ASTNode::Type::AT:
 			return type_check_at(static_cast<AtASTNode&>(node));
+		case ASTNode::Type::BITWISE_OP:
+			return type_check_bitwise_op(static_cast<BitwiseOpASTNode&>(node));
 		default:
 			err(node.line);
 			std::cerr << "Could not type check node " << std::endl;

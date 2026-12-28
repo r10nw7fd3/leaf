@@ -45,6 +45,7 @@ private:
 	bool type_check_var_declaration(VarDeclarationASTNode& node);
 	bool type_check_to(ToASTNode& node);
 	bool type_check_at(AtASTNode& node);
+	bool type_check_bitwise_op(BitwiseOpASTNode& node);
 
 	bool type_check_function(FnDeclASTNode& node);
 	bool type_check_functions();
