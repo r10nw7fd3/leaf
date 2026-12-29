@@ -90,4 +90,19 @@ private:
 		return
 			isalnum(ch()) || ch() == '_';
 	}
+
+	inline bool is_hex_digit() {
+		return isdigit(ch()) || (ch() >= 'a' && ch() <= 'f') ||
+			(ch() >= 'A' && ch() <= 'F');
+	}
+
+	inline unsigned char decode_hex_digit() {
+		if(isdigit(ch()))
+			return ch() - '0';
+		if(ch() >= 'a' && ch() <= 'f')
+			return ch() - 'a' + 10;
+		if(ch() >= 'A' && ch() <= 'F')
+			return ch() - 'A' + 10;
+		assert(0);
+	}
 };

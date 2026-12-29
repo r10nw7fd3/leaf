@@ -204,6 +204,17 @@ again:
 		return Token { line_, Token::Type::CARET };
 	}
 
+	if(ch() == '$') {
+		chop();
+		int number = 0;
+		while(!eof() && is_hex_digit()) {
+			number *= 16;
+			number += decode_hex_digit();
+			chop();
+		}
+		return Token { line_, Token::Type::NUMBER, number };
+	}
+
 	if(isdigit(ch())) {
 		int number = 0;
 		do {
