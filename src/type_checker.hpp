@@ -1,4 +1,4 @@
-// Copyright (c) 2026 r10nw7fd3
+// Copyright (c) 2026-2027 r10nw7fd3
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #pragma once
@@ -18,9 +18,10 @@ public:
 
 private:
 	using ScopeInfo = std::vector<VarDeclOrDefASTNode*>;
+	using TypeStack = std::vector<RefPtr<DataType>>; 
 
 	RefPtr<ScopeASTNode> root_;
-	std::vector<RefPtr<DataType>> type_stack_;
+	TypeStack type_stack_;
 	std::vector<ScopeInfo> scope_stack_;
 	std::unordered_map<std::string_view, FnDeclASTNode&> functions_;
 	std::string_view filename_;
@@ -46,6 +47,7 @@ private:
 	bool type_check_to(ToASTNode& node);
 	bool type_check_at(AtASTNode& node);
 	bool type_check_bitwise_op(BitwiseOpASTNode& node);
+	bool type_check_switch(SwitchASTNode& node);
 
 	bool type_check_function(FnDeclASTNode& node);
 	bool type_check_functions();

@@ -1,4 +1,4 @@
-// Copyright (c) 2026 r10nw7fd3
+// Copyright (c) 2026-2027 r10nw7fd3
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <cassert>
@@ -303,6 +303,37 @@ void CTranspiler::print_bitwise_op(BitwiseOpASTNode& node) {
 	newline();
 }
 
+void CTranspiler::print_switch(SwitchASTNode& node) {
+	write("op1 = pop();");
+	newline();
+	print_value_access("switch(op1", **node.condition_data_type);
+	write(") {");
+	newline();
+
+	for(auto& branch : node.branches) {
+		write("case (");
+		write((*node.condition_data_type)->stringify());
+		write(") ");
+		write(branch.value->value);
+		write(": {");
+		newline();
+		print_scope(*branch.scope);
+		write("} break;");
+		newline();
+	}
+
+	if(node.d3fault) {
+		write("default: {");
+		newline();
+		print_scope(*node.d3fault);
+		write('}');
+		newline();
+	}
+
+	write('}');
+	newline();
+}
+
 void CTranspiler::print_scope(ScopeASTNode& scope, bool print_var_decls) {
 	if(print_var_decls)
 		print_scope_var_decls(scope);
@@ -355,6 +386,9 @@ void CTranspiler::print_scope(ScopeASTNode& scope, bool print_var_decls) {
 				break;
 			case ASTNode::Type::BITWISE_OP:
 				print_bitwise_op(static_cast<BitwiseOpASTNode&>(*node));
+				break;
+			case ASTNode::Type::SWITCH:
+				print_switch(static_cast<SwitchASTNode&>(*node));
 				break;
 			default:
 				node->print();

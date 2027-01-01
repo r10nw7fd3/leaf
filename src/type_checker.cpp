@@ -1,4 +1,4 @@
-// Copyright (c) 2026 r10nw7fd3
+// Copyright (c) 2026-2027 r10nw7fd3
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <iostream>
@@ -58,7 +58,7 @@ bool TypeChecker::type_check_fn_call(FnCallASTNode& node) {
 		return true;
 	}
 	FnDeclASTNode& fn_decl = iter->second;
-	std::vector<RefPtr<DataType>>& arg_types = fn_decl.arg_types;
+	TypeStack& arg_types = fn_decl.arg_types;
 	size_t n_args = arg_types.size();
 
 	if(type_stack_.size() < n_args) {
@@ -491,6 +491,53 @@ bool TypeChecker::type_check_bitwise_op(BitwiseOpASTNode& node) {
 	return false;
 }
 
+bool TypeChecker::type_check_switch(SwitchASTNode& node) {
+	if(type_stack_.empty() || !type_stack_.back()->is_integer()) {
+		err(node.line);
+		std::cerr << "Switch statement expects an integer on the stack" << std::endl;
+		return true;
+	}
+
+	if(!node.d3fault) {
+		err(node.line);
+		std::cerr << "Switch statement must include a default branch" << std::endl;
+		return true;
+	}
+
+	node.condition_data_type = std::move(type_stack_.back());
+	type_stack_.pop_back();
+
+	auto stack_before = std::move(type_stack_);
+	std::optional<TypeStack> stack_after;
+	for(auto& branch : node.branches) {
+		type_stack_ = stack_before;
+		if(type_check_scope(*branch.scope))
+			return true;
+		if(stack_after) {
+			if(!ranges::equal(type_stack_, *stack_after, g_deref_equal_to)) {
+				err(branch.line);
+				std::cerr << "Case branch yields different stack effects from those of the previous branch" << std::endl;
+				return true;
+			}
+		}
+		else
+			stack_after = std::move(type_stack_);
+	}
+
+	type_stack_ = std::move(stack_before);
+	if(type_check_scope(*node.d3fault))
+		return true;
+	if(stack_after) {
+		if(!ranges::equal(type_stack_, *stack_after, g_deref_equal_to)) {
+			err(node.default_line);
+			std::cerr << "Default branch yields different stack effects from those of other case branches" << std::endl;
+			return true;
+		}
+	}
+
+	return false;
+}
+
 bool TypeChecker::type_check_functions() {
 	for(auto& [k, v] : functions_) {
 		type_stack_ = {};
@@ -538,6 +585,8 @@ bool TypeChecker::type_check(ASTNode& node) {
 			return type_check_at(static_cast<AtASTNode&>(node));
 		case ASTNode::Type::BITWISE_OP:
 			return type_check_bitwise_op(static_cast<BitwiseOpASTNode&>(node));
+		case ASTNode::Type::SWITCH:
+			return type_check_switch(static_cast<SwitchASTNode&>(node));
 		default:
 			err(node.line);
 			std::cerr << "Could not type check node " << std::endl;

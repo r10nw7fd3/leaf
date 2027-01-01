@@ -1,4 +1,4 @@
-// Copyright (c) 2026 r10nw7fd3
+// Copyright (c) 2026-2027 r10nw7fd3
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <algorithm>
@@ -65,6 +65,14 @@ static void traverse_scope(ScopeASTNode& scope, std::vector<std::string*>& funct
 				traverse_scope(*while_node.body, functions);
 				break;
 			}
+			case ASTNode::Type::SWITCH: {
+				auto& switch_node = static_cast<SwitchASTNode&>(node);
+				for(SwitchASTNode::Branch& branch : switch_node.branches)
+					traverse_scope(*branch.scope, functions);
+				if(switch_node.d3fault)
+					traverse_scope(*switch_node.d3fault, functions);
+				break;
+			}
 			default:
 				break;
 		}
@@ -119,6 +127,14 @@ static void traverse_scope(ScopeASTNode& scope, std::vector<ScopeInfo>& scope_st
 				traverse_scope(*while_node.body, scope_stack);
 				break;
 			}
+			case ASTNode::Type::SWITCH: {
+				auto& switch_node = static_cast<SwitchASTNode&>(*node);
+				for(SwitchASTNode::Branch& branch : switch_node.branches)
+					traverse_scope(*branch.scope, scope_stack);
+				if(switch_node.d3fault)
+					traverse_scope(*switch_node.d3fault, scope_stack);
+				break;
+			}
 			default:
 				break;
 		}
@@ -165,6 +181,16 @@ bool check_ifs_before_elses(ScopeASTNode& scope, std::string_view filename) {
 				else_node.if_node = static_cast<IfASTNode*>(scope.nodes[i-1].get());
 				if(!check_ifs_before_elses(*else_node.body, filename))
 					return false;
+				break;
+			}
+			case ASTNode::Type::SWITCH: {
+				auto& switch_node = static_cast<SwitchASTNode&>(node);
+				for(SwitchASTNode::Branch& branch : switch_node.branches)
+					if(!check_ifs_before_elses(*branch.scope, filename))
+						return false;
+				if(switch_node.d3fault)
+					if(!check_ifs_before_elses(*switch_node.d3fault, filename))
+						return false;
 				break;
 			}
 			default:

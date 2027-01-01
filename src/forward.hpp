@@ -1,4 +1,4 @@
-// Copyright (c) 2026 r10nw7fd3
+// Copyright (c) 2026-2027 r10nw7fd3
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #pragma once
@@ -22,3 +22,4 @@ struct VarDeclarationASTNode;
 struct ToASTNode;
 struct AtASTNode;
 struct BitwiseOpASTNode;
+struct SwitchASTNode;

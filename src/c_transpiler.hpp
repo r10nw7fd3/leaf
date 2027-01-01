@@ -1,4 +1,4 @@
-// Copyright (c) 2026 r10nw7fd3
+// Copyright (c) 2026-2027 r10nw7fd3
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #pragma once
@@ -40,6 +40,7 @@ private:
 	void print_to(ToASTNode& node);
 	void print_at(AtASTNode& node);
 	void print_bitwise_op(BitwiseOpASTNode& node);
+	void print_switch(SwitchASTNode& node);
 	
 	void print_scope(ScopeASTNode& scope, bool print_var_decls = true);
 	void print_global_scope(ScopeASTNode& root);

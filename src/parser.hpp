@@ -1,4 +1,4 @@
-// Copyright (c) 2026 r10nw7fd3
+// Copyright (c) 2026-2027 r10nw7fd3
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #pragma once
@@ -29,7 +29,8 @@
 	AST_NODE_ENUMERATOR(VAR_DECLARATION, VarDeclaration) \
 	AST_NODE_ENUMERATOR(TO, To) \
 	AST_NODE_ENUMERATOR(AT, At) \
-	AST_NODE_ENUMERATOR(BITWISE_OP, BitwiseOp)
+	AST_NODE_ENUMERATOR(BITWISE_OP, BitwiseOp) \
+	AST_NODE_ENUMERATOR(SWITCH, Switch)
 
 // Strictly speaking some of these nodes do not directly represent the syntax
 struct ASTNode {
@@ -285,6 +286,26 @@ struct BitwiseOpASTNode: public ASTNode {
 	std::optional<RefPtr<DataType>> op2_type;
 };
 
+struct SwitchASTNode: public ASTNode {
+	SwitchASTNode(int line)
+		: ASTNode(Type::SWITCH, line) {}
+
+	virtual void print_impl(int indent) override;
+
+	struct Branch {
+		OwnPtr<NumberASTNode> value;
+		OwnPtr<ScopeASTNode> scope;
+		int line;
+	};
+
+	std::vector<Branch> branches;
+	OwnPtr<ScopeASTNode> d3fault;
+	int default_line;
+
+	// Attributed during type checking
+	std::optional<RefPtr<DataType>> condition_data_type;
+};
+
 class Parser {
 public:
 	Parser(std::string_view code, std::string_view filename, bool print_tokens)
@@ -306,6 +327,7 @@ private:
 	OwnPtr<CastASTNode> parse_as();
 	OwnPtr<VarDeclarationASTNode> parse_declare();
 	OwnPtr<BitwiseOpASTNode> parse_bitwise_op();
+	OwnPtr<SwitchASTNode> parse_switch();
 
 	inline void next() {
 		tok_ = lexer_.next();

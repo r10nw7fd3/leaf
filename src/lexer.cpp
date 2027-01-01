@@ -1,4 +1,4 @@
-// Copyright (c) 2026 r10nw7fd3
+// Copyright (c) 2026-2027 r10nw7fd3
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <iostream>
@@ -40,6 +40,9 @@ void Token::print() {
 		case Type::LSHIFT:
 		case Type::RSHIFT:
 		case Type::CARET:
+		case Type::SWITCH:
+		case Type::CASE:
+		case Type::DEFAULT:
 			std::cerr << stringify_token_type(type) << std::endl;
 			break;
 		case Type::NUMBER:
@@ -61,7 +64,10 @@ static const std::pair<const char*, Token::Type> g_keywords[] = {
 	{ "as", Token::Type::AS },
 	{ "declare", Token::Type::DECLARE },
 	{ "to", Token::Type::TO },
-	{ "at", Token::Type::AT }
+	{ "at", Token::Type::AT },
+	{ "switch", Token::Type::SWITCH },
+	{ "case", Token::Type::CASE },
+	{ "default", Token::Type::DEFAULT }
 };
 
 Token Lexer::next() {

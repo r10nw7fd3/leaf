@@ -1,4 +1,4 @@
-// Copyright (c) 2026 r10nw7fd3
+// Copyright (c) 2026-2027 r10nw7fd3
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <iostream>
@@ -167,6 +167,19 @@ void BitwiseOpASTNode::print_impl(int indent) {
 		default: assert(0);
 	}
 	std::cerr << std::endl;
+}
+
+void SwitchASTNode::print_impl(int indent) {
+	print_indent(indent);
+	std::cerr << "SWITCH" << std::endl;
+	for(Branch& branch : branches) {
+		print_indent(indent + 1);
+		std::cerr << "CASE " << branch.value->value << std::endl;
+		branch.scope->print_impl(indent + 2);
+	}
+	print_indent(indent + 1);
+	std::cerr << "DEFAULT" << std::endl;
+	d3fault->print_impl(indent + 2);
 }
 
 OwnPtr<DataType> Parser::parse_data_type() {
@@ -355,6 +368,57 @@ OwnPtr<BitwiseOpASTNode> Parser::parse_bitwise_op() {
 	return ret;
 }
 
+OwnPtr<SwitchASTNode> Parser::parse_switch() {
+	auto node = own_ptr SwitchASTNode(tok_.line);
+	if(expect_next(Token::Type::SWITCH))
+		return nullptr;
+
+	if(expect_next(Token::Type::OCURLY))
+		return nullptr;
+
+	while(tok_.type != Token::Type::CCURLY) {
+		if(tok_.type == Token::Type::DEFAULT) {
+			if(node->d3fault) {
+				err();
+				std::cerr << "Switch statement cannot include multiple default branches" << std::endl;
+				return nullptr;
+			}
+			node->default_line = tok_.line;
+
+			next();
+			if(expect_next(Token::Type::OCURLY))
+				return nullptr;
+			node->d3fault = parse_scope();
+			if(!node->d3fault)
+				return nullptr;
+		}
+		else if(tok_.type == Token::Type::CASE) {
+			int line = tok_.line;
+			next();
+			auto value_node = parse_number();
+			if(!value_node)
+				return nullptr;
+
+			if(expect_next(Token::Type::OCURLY))
+				return nullptr;
+
+			auto scope_node = parse_scope();
+			if(!scope_node)
+				return nullptr;
+
+			node->branches.emplace_back(std::move(value_node), std::move(scope_node), line);
+		}
+		else {
+			err();
+			std::cerr << "Unexpected token " << stringify_token_type(tok_.type) << " inside switch block" << std::endl;
+			return nullptr;
+		}
+	}
+	next();
+
+	return node;
+}
+
 OwnPtr<ScopeASTNode> Parser::parse_scope() {
 	auto scope = own_ptr ScopeASTNode(tok_.line);
 	while(tok_.type != Token::Type::CCURLY) {
@@ -452,6 +516,13 @@ OwnPtr<ScopeASTNode> Parser::parse_scope() {
 			case Token::Type::RSHIFT:
 			case Token::Type::CARET: {
 				auto node = parse_bitwise_op();
+				if(!node)
+					return nullptr;
+				scope->nodes.push_back(std::move(node));
+				break;
+			}
+			case Token::Type::SWITCH: {
+				auto node = parse_switch();
 				if(!node)
 					return nullptr;
 				scope->nodes.push_back(std::move(node));
@@ -640,6 +711,13 @@ OwnPtr<ScopeASTNode> Parser::parse() {
 			case Token::Type::RSHIFT:
 			case Token::Type::CARET: {
 				auto node = parse_bitwise_op();
+				if(!node)
+					return nullptr;
+				root->nodes.push_back(std::move(node));
+				break;
+			}
+			case Token::Type::SWITCH: {
+				auto node = parse_switch();
 				if(!node)
 					return nullptr;
 				root->nodes.push_back(std::move(node));
